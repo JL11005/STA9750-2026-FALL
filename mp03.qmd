@@ -1,5 +1,588 @@
 ---
-title: "Mini-Project Placeholder"
+title: "Mini-Project #03: Where My People At?"
+author: "Justin Leung"
+format:
+  html:
+    code-fold: true
+    code-summary: "Show All Code"
 ---
 
-This is a placeholder for STA9750 Mini-Project 3. Check back soon for more!
+## Setup
+
+```{r}
+#| message: false
+#| warning: false
+library(tidyverse)
+library(tidycensus)
+library(sf)
+library(gt)
+library(httr2)
+library(fs)
+```
+
+## Task 3: NYC Neighborhoods (NTAs)
+
+```{r}
+load_nyc_nta <- function() {
+  nta_url <- "https://s-media.nyc.gov/agencies/dcp/assets/files/zip/data-tools/bytes/neighborhood-tabulation-areas/nynta2020_26d.zip"
+
+  data_dir <- fs::path("data", "mp03")
+  fs::dir_create(data_dir, recurse = TRUE)
+
+  zip_file <- fs::path(data_dir, "nyc_nta_2020.zip")
+  unzip_dir <- fs::path(data_dir, "nyc_nta_2020")
+
+  if (!fs::file_exists(zip_file)) {
+    download.file(nta_url, zip_file, mode = "wb")
+  }
+
+  if (!fs::dir_exists(unzip_dir)) {
+    unzip(zip_file, exdir = unzip_dir)
+  }
+
+  shp_file <- list.files(unzip_dir, pattern = "\\.shp$",
+                         recursive = TRUE, full.names = TRUE)[1]
+  nta <- sf::st_read(shp_file, quiet = TRUE)
+
+  nta |>
+    select(any_of(c("BoroName", "CountyFIPS", "NTA2020", "NTAName", "NTAType")))
+}
+
+NYC_NTA <- load_nyc_nta()
+```
+
+## Task 5: PLUTO
+
+```{r}
+load_pluto <- function() {
+  data_dir <- fs::path("data", "mp03")
+  fs::dir_create(data_dir, recurse = TRUE)
+  pluto_file <- fs::path(data_dir, "pluto.csv")
+
+  if (!fs::file_exists(pluto_file)) {
+    base_url <- "https://data.cityofnewyork.us/resource/64uk-42ks.csv"
+
+    # Only ask for the columns we need, not all 108
+    columns <- paste("bbl", "borocode", "bct2020", "landuse", "lotarea",
+                     "bldgarea", "resarea", "comarea", "officearea",
+                     "retailarea", "unitsres", "unitstotal", "numfloors",
+                     sep = ",")
+
+    page_size <- 50000L   
+    offset <- 0L          
+    all_pages <- list()
+    keep_going <- TRUE
+
+    while (keep_going) {
+      page_url <- paste0(base_url,
+                         "?$select=", columns,
+                         "&$order=bbl",
+                         "&$limit=", page_size,
+                         "&$offset=", offset)
+
+      page <- readr::read_csv(page_url,
+                              col_types = readr::cols(.default = "c"))
+      all_pages[[length(all_pages) + 1]] <- page
+      message("Downloaded ", offset + nrow(page), " rows")
+
+      if (nrow(page) < page_size) {
+        keep_going <- FALSE
+      }
+      offset <- offset + page_size
+      Sys.sleep(1)         
+    }
+
+ 
+    pluto_all <- bind_rows(all_pages)
+    readr::write_csv(pluto_all, pluto_file)
+  }
+
+
+  readr::read_csv(pluto_file, show_col_types = FALSE)
+}
+
+PLUTO <- load_pluto()
+```
+
+## Tasks 1 and 2: Census Data
+
+```{r}
+group_code <- "B02018_002"     # Chinese, except Taiwanese
+group_name <- "Chinese"
+
+get_acs_cached <- function(file_name, ...) {
+  data_dir <- fs::path("data", "mp03")
+  fs::dir_create(data_dir, recurse = TRUE)
+  saved_file <- fs::path(data_dir, paste0(file_name, ".gpkg"))
+
+  if (!fs::file_exists(saved_file)) {
+    result <- get_acs(..., geometry = TRUE, output = "wide")
+    sf::write_sf(result, saved_file)
+  }
+  sf::read_sf(saved_file)
+}
+
+my_variables <- c(total = "B01003_001", ancestry = group_code)
+
+cbsa_data <- get_acs_cached(paste0("acs_cbsa_", group_name),
+                            geography = "cbsa",
+                            variables = my_variables,
+                            year = 2024, survey = "acs5")
+
+nyc_tracts <- get_acs_cached(paste0("acs_nyc_tracts_", group_name),
+                             geography = "tract",
+                             state = "NY",
+                             county = c("New York", "Kings", "Queens",
+                                        "Bronx", "Richmond"),
+                             variables = my_variables,
+                             year = 2024, survey = "acs5")
+```
+
+## Task 4: Aggregate Tract Data to NTAs
+
+```{r}
+nyc_tracts <- st_transform(nyc_tracts, st_crs(NYC_NTA))
+
+tract_to_nta <- st_join(nyc_tracts, NYC_NTA, largest = TRUE)
+
+nta_population <- tract_to_nta |>
+  st_drop_geometry() |>
+  filter(!is.na(NTA2020)) |>                  # skip tracts that matched no NTA
+  group_by(NTA2020) |>
+  summarize(
+    total_pop = sum(totalE, na.rm = TRUE),
+    ancestry_pop = sum(ancestryE, na.rm = TRUE),
+    n_tracts = n()
+  ) |>
+  mutate(ancestry_share = if_else(total_pop > 0, ancestry_pop / total_pop, NA))
+
+nta_data <- NYC_NTA |>
+  left_join(nta_population, join_by(NTA2020))
+```
+
+## Task 6: Exploratory Data Analysis
+
+```{r}
+pluto_geo <- PLUTO |>
+  filter(!is.na(bct2020)) |>
+  mutate(
+    county_code = case_when(
+      borocode == 1 ~ "061",   # Manhattan
+      borocode == 2 ~ "005",   # Bronx
+      borocode == 3 ~ "047",   # Brooklyn
+      borocode == 4 ~ "081",   # Queens
+      borocode == 5 ~ "085"    # Staten Island
+    ),
+    tract_code = sprintf("%06d", as.integer(bct2020) %% 1000000L),
+    GEOID = paste0("36", county_code, tract_code),
+    officearea = replace_na(officearea, 0)       # treat missing office area as 0
+  )
+
+pluto_tracts <- pluto_geo |>
+  group_by(GEOID) |>
+  summarize(
+    office_area = sum(officearea),
+    com_area = sum(comarea, na.rm = TRUE),
+    res_area = sum(resarea, na.rm = TRUE),
+    res_units = sum(unitsres, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+tract_names <- tract_to_nta |>
+  st_drop_geometry() |>
+  select(GEOID, tract_name = NAME, NTA2020, NTAName, BoroName)
+```
+
+### Q1: Tract with the most office space
+
+```{r}
+top_office <- pluto_tracts |>
+  arrange(desc(office_area)) |>
+  slice_head(n = 1) |>
+  left_join(tract_names, join_by(GEOID))
+  top_office |> select(tract_name, NTAName, BoroName, office_area)
+```
+
+NYC Census tract 9 which is `r top_office$NTAName` has the most Office floor area in the city.
+
+### Q2: NTAs with the most residential units
+
+```{r}
+top_units_nta <- pluto_tracts |>
+  left_join(tract_names, join_by(GEOID)) |>
+  filter(!is.na(NTA2020)) |>
+  group_by(NTAName, BoroName) |>
+  summarize(res_units = sum(res_units), .groups = "drop") |>
+  arrange(desc(res_units)) |>
+  head(5)
+
+top_units_nta |>
+  gt() |>
+  cols_label(NTAName = "Neighborhood", BoroName = "Borough",
+             res_units = "Residential Units") |>
+  fmt_number(res_units, decimals = 0) |>
+  tab_source_note("Source: NYC PLUTO")
+```
+
+`r top_units_nta$NTAName[1]` has the most residential units. If you were to keep tracks with at least 1000 residents and 100 unit with at most 6 residents per unit, than 
+
+### Q3: Highest population density
+
+```{r}
+tract_density <- nyc_tracts |>
+  st_drop_geometry() |>
+  select(GEOID, totalE) |>
+  left_join(pluto_tracts, join_by(GEOID)) |>
+  left_join(tract_names, join_by(GEOID)) |>
+  filter(totalE >= 1000, res_area > 0, res_units > 0) |>
+  mutate(people_per_1000_sqft = 1000 * totalE / res_area,
+         people_per_unit = totalE / res_units)
+
+densest_raw <- tract_density |>
+  arrange(desc(people_per_1000_sqft)) |>
+  head(1)
+
+
+tract_density_clean <- tract_density |>
+  filter(res_units >= 100, people_per_unit <= 6)
+
+densest_by_area <- tract_density_clean |>
+  arrange(desc(people_per_1000_sqft)) |> head(5)
+densest_by_unit <- tract_density_clean |>
+  arrange(desc(people_per_unit)) |> head(5)
+```
+
+```{r}
+densest_by_area |>
+  select(tract_name, NTAName, totalE, res_units, people_per_1000_sqft) |>
+  gt() |>
+  cols_label(tract_name = "Census Tract", NTAName = "Neighborhood",
+             totalE = "Residents", res_units = "Residential Units",
+             people_per_1000_sqft = "Residents per 1,000 sq ft") |>
+  fmt_number(c(totalE, res_units), decimals = 0) |>
+  fmt_number(people_per_1000_sqft, decimals = 2) |>
+  tab_source_note("Source: American Community Survey 2020-2024; NYC PLUTO")
+
+densest_by_unit |>
+  select(tract_name, NTAName, totalE, res_units, people_per_unit) |>
+  gt() |>
+  cols_label(tract_name = "Census Tract", NTAName = "Neighborhood",
+             totalE = "Residents", res_units = "Residential Units",
+             people_per_unit = "Residents per Unit") |>
+  fmt_number(c(totalE, res_units), decimals = 0) |>
+  fmt_number(people_per_unit, decimals = 2) |>
+  tab_source_note("Source: American Community Survey 2020-2024; NYC PLUTO")
+```
+
+The densest tract is `r densest_raw$tract_name` at `r round(densest_raw$people_per_1000_sqft, 2)` residents per 1,000 sq ft. Then `r densest_by_area$tract_name[1]` (`r densest_by_area$NTAName[1]`) will lead by floor area and `r densest_by_unit$tract_name[1]` (`r densest_by_unit$NTAName[1]`) will lead by units.
+
+### Q4: Metro areas (other than NYC) with the largest share
+
+```{r}
+cbsa_table <- cbsa_data |>
+  st_drop_geometry() |>
+  filter(!is.na(totalE), totalE >= 500000,
+         !str_detect(NAME, "New York-Newark")) |>
+  mutate(share = ancestryE / totalE,
+         metro = str_remove(NAME, " Metro Area")) |>
+  arrange(desc(share)) |>
+  head(5) |>
+  select(metro, ancestryE, totalE, share)
+
+cbsa_table |>
+  gt() |>
+  cols_label(metro = "Metro Area", ancestryE = "Chinese Residents",
+             totalE = "Total Population", share = "Share of Population") |>
+  fmt_number(c(ancestryE, totalE), decimals = 0) |>
+  fmt_percent(share, decimals = 1) |>
+  tab_source_note("Source: American Community Survey 2020-2024; metros with 500,000+ residents")
+```
+
+Among metros with the largest hare of population with Chinese is, `r cbsa_table$metro[1]` with the largest share (`r scales::percent(cbsa_table$share[1], accuracy = 0.1)`), followed by `r cbsa_table$metro[2]`, `r cbsa_table$metro[3]`, `r cbsa_table$metro[4]` and `r cbsa_table$metro[5]`. 
+
+### Q5: Asian ancestries in a large non-NYC metro
+
+```{r}
+#| message: false
+chosen_metro <- "San Francisco-Oakland"
+
+asian_file <- fs::path("data", "mp03", "acs_cbsa_asian_groups.csv")
+if (!fs::file_exists(asian_file)) {
+  get_acs(geography = "cbsa", table = "B02018",
+          year = 2024, survey = "acs5") |>
+    readr::write_csv(asian_file)
+}
+asian_groups <- readr::read_csv(asian_file,
+                                col_types = readr::cols(GEOID = readr::col_character()))
+
+asian_labels <- load_variables(2024, "acs5") |>
+  filter(str_starts(name, "B02018")) |>
+  mutate(group = str_remove(str_extract(label, "[^!]+$"), ":$")) |>
+  select(variable = name, group)
+
+chosen <- cbsa_data |>
+  st_drop_geometry() |>
+  filter(str_detect(NAME, chosen_metro))
+
+metro_groups <- asian_groups |>
+  filter(GEOID == chosen$GEOID[1], variable != "B02018_001", !is.na(estimate)) |>
+  left_join(asian_labels, join_by(variable)) |>
+  mutate(share = estimate / sum(estimate)) |>
+  arrange(desc(estimate))
+```
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6
+metro_name <- str_remove(chosen$NAME[1], " Metro Area")
+
+metro_groups |>
+  slice_head(n = 8) |>
+  ggplot(aes(x = reorder(group, estimate), y = estimate)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = scales::percent(share, accuracy = 1)),
+            hjust = -0.1, size = 4.5) +
+  coord_flip() +
+  scale_y_continuous(labels = scales::comma,
+                     expand = expansion(mult = c(0, 0.15))) +
+  labs(title = paste("Asian Ancestries in", metro_name),
+       subtitle = "Top 8 groups; labels show each group's share of all Asian ancestry reports",
+       x = NULL, y = "Residents reporting the ancestry",
+       caption = "Source: American Community Survey 2020-2024 (table B02018)") +
+  theme_minimal(base_size = 14)
+```
+
+In `r metro_name`, `r metro_groups$group[1]` residents are the largest Asian group (`r scales::percent(metro_groups$share[1], accuracy = 1)` of Asian group reports), followed by `r metro_groups$group[2]` (`r scales::percent(metro_groups$share[2], accuracy = 1)`) and `r metro_groups$group[3]` (`r scales::percent(metro_groups$share[3], accuracy = 1)`).
+
+### Q6: Where Chinese Americans live, as a share of the US total
+
+```{r}
+#| message: false
+us_file <- fs::path("data", "mp03", "acs_us_ancestry.csv")
+if (!fs::file_exists(us_file)) {
+  get_acs(geography = "us", variables = c(ancestry = group_code),
+          year = 2024, survey = "acs5") |>
+    readr::write_csv(us_file)
+}
+us_ancestry <- readr::read_csv(us_file, show_col_types = FALSE)$estimate[1]
+
+nyc_ancestry <- sum(nyc_tracts$ancestryE)          # the five boroughs
+nyc_pct_of_us <- nyc_ancestry / us_ancestry
+
+# the six metros with the most Chinese residents (NYC's metro should be on it)
+metro_counts <- cbsa_data |>
+  st_drop_geometry() |>
+  arrange(desc(ancestryE)) |>
+  head(6) |>
+  mutate(metro = str_remove(NAME, " Metro Area"),
+         share_of_us = ancestryE / us_ancestry) |>
+  select(metro, ancestryE, share_of_us)
+
+is_nyc_metro <- str_detect(metro_counts$metro, "New York-Newark")
+nyc_metro_pct_of_us <- sum(metro_counts$share_of_us[is_nyc_metro])
+other_metros_pct <- sum(metro_counts$share_of_us[!is_nyc_metro])
+
+metro_counts |>
+  gt() |>
+  cols_label(metro = "Metro Area", ancestryE = "Chinese Residents",
+             share_of_us = "Share of All US Chinese Residents") |>
+  fmt_number(ancestryE, decimals = 0) |>
+  fmt_percent(share_of_us, decimals = 1) |>
+  tab_source_note("Source: American Community Survey 2020-2024")
+```
+
+Chinese Americans in the US, `r scales::percent(nyc_pct_of_us, accuracy = 0.1)` live in the five boroughs and `r scales::percent(nyc_metro_pct_of_us, accuracy = 0.1)` in the New York to New Jersey. The next five largest metros hold another `r scales::percent(other_metros_pct, accuracy = 0.1)`, so six metros account for `r scales::percent(nyc_metro_pct_of_us + other_metros_pct, accuracy = 1)` of the total.
+
+### Q7: Population and housing across NYC tracts
+
+```{r}
+#| message: false
+#| warning: false
+#| fig-width: 9
+#| fig-height: 6
+tract_housing <- nyc_tracts |>
+  st_drop_geometry() |>
+  select(GEOID, population = totalE) |>
+  left_join(pluto_tracts, join_by(GEOID)) |>
+  filter(!is.na(res_units), res_units > 0)
+
+cor_units <- cor(tract_housing$population, tract_housing$res_units)
+cor_area <- cor(tract_housing$population, tract_housing$res_area)
+
+ggplot(tract_housing, aes(x = res_units, y = population)) +
+  geom_point(alpha = 0.25) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "firebrick") +
+  geom_smooth(method = "loess", formula = y ~ x, se = FALSE, color = "darkgreen") +
+  scale_x_continuous(labels = scales::comma) +
+  scale_y_continuous(labels = scales::comma) +
+  labs(title = "Population vs. Housing Units Across NYC Census Tracts",
+       subtitle = "Red: straight-line fit. Green: flexible curve.",
+       x = "Residential units in the tract", y = "Residents",
+       caption = "Source: American Community Survey 2020-2024; NYC PLUTO") +
+  theme_minimal(base_size = 14)
+```
+The relationship betweeen population and housing is strongly correlated (r = `r round(cor_units, 2)` for units and `r round(cor_area, 2)` for residential floor area), with roughly a linear relationship at the lower end. 
+
+### Q8: NTAs with the tallest buildings
+
+```{r}
+max_floors <- 110
+
+tallest_ntas <- pluto_geo |>
+  filter(!is.na(numfloors), numfloors <= max_floors) |>
+  left_join(tract_names, join_by(GEOID)) |>
+  filter(!is.na(NTA2020)) |>
+  group_by(NTAName, BoroName) |>
+  summarize(tallest_floors = max(numfloors),
+            avg_floors = mean(numfloors),
+            n_buildings = n(), .groups = "drop") |>
+  arrange(desc(tallest_floors)) |>
+  head(5)
+
+tallest_ntas |>
+  gt() |>
+  cols_label(NTAName = "Neighborhood", BoroName = "Borough",
+             tallest_floors = "Tallest Building (floors)",
+             avg_floors = "Average Floors", n_buildings = "Buildings") |>
+  fmt_number(tallest_floors, decimals = 0) |>
+  fmt_number(avg_floors, decimals = 1) |>
+  fmt_number(n_buildings, decimals = 0) |>
+  tab_source_note("Source: NYC PLUTO (number of floors); heights over 110 floors removed as errors")
+```
+
+`r tallest_ntas$NTAName[1]` has the tallest building with `r tallest_ntas$tallest_floors[1]` floors, followed by `r tallest_ntas$NTAName[2]` with `r tallest_ntas$tallest_floors[2]`floors. 
+
+### Q9: Population density across NYC
+
+```{r}
+#| fig-width: 9
+#| fig-height: 9
+nta_density <- nta_data |>
+  mutate(area_sq_mi = as.numeric(st_area(geometry)) / 27878400,
+         density = total_pop / area_sq_mi)
+
+ggplot(nta_density) +
+  geom_sf(aes(fill = density), color = "white", linewidth = 0.1) +
+  scale_fill_viridis_c(option = "magma", direction = -1, transform = "sqrt",
+                       labels = scales::comma, na.value = "gray90",
+                       name = "People per\nsquare mile") +
+  labs(title = "Population Density Across NYC Neighborhoods",
+       subtitle = "Residents per square mile, by Neighborhood Tabulation Area",
+       caption = "Source: American Community Survey 2020-2024; NYC Department of City Planning") +
+  theme_void(base_size = 14)
+```
+
+Density is highest in Manhattan, with about `r scales::comma(max(nta_density$density, na.rm = TRUE), accuracy = 1000)` people per square mile in `r nta_density$NTAName[which.max(nta_density$density)]`, and stays high through the west Bronx and north-central Brooklyn. It falls off in eastern Queens and Staten Island; with the least dense areas being parks, cemeteries and airports with almost no residents.
+
+### Q10: Who lives in primarily commercial areas?
+
+```{r}
+tract_commercial <- nyc_tracts |>
+  st_drop_geometry() |>
+  select(GEOID, population = totalE) |>
+  left_join(pluto_tracts, join_by(GEOID)) |>
+  filter(!is.na(com_area), com_area + res_area > 0) |>
+  mutate(commercial_share = com_area / (com_area + res_area))
+
+nyc_population_total <- sum(nyc_tracts$totalE)
+
+people_commercial_50 <- sum(tract_commercial$population[tract_commercial$commercial_share > 0.50])
+people_commercial_60 <- sum(tract_commercial$population[tract_commercial$commercial_share > 0.60])
+people_commercial_75 <- sum(tract_commercial$population[tract_commercial$commercial_share > 0.75])
+
+commercial_table <- tibble(
+  definition = c("More than 50% commercial", "More than 60% commercial",
+                 "More than 75% commercial"),
+  residents = c(people_commercial_50, people_commercial_60, people_commercial_75),
+  percent_of_nyc = residents / nyc_population_total
+)
+
+commercial_table |>
+  gt() |>
+  cols_label(definition = "Definition (share of floor area)",
+             residents = "Residents", percent_of_nyc = "Share of NYC") |>
+  fmt_number(residents, decimals = 0) |>
+  fmt_percent(percent_of_nyc, decimals = 1) |>
+  tab_source_note("Source: American Community Survey 2020-2024; NYC PLUTO")
+```
+
+I would consider a track to be "primarily commercial" when commercial space is more than half of its commercial plus residential floor area, then `r scales::comma(people_commercial_50)` New Yorkers live in these areas. 
+
+## Task 7: Atlas of American Communities Entry
+
+Chinese Americans are one of the most predominant ethnic groups in the US, with a rough population of 5.5 million.
+About 50% of which lives in 6 metropolitan areas, and 1/6 of that is just in New York. While the rest is mostly on the west coast, from the Bay Area, Los Angeles, San Jose, and Oakland. But New York is different from the West Coast in one big way, with where Chinese American Reside. In NY we are spread over a huge region, while, for example, the bay are they are a majority of share of a certain region. What I mean by this is that in NY Chinese Americans reside in 4 main "Chinatowns", Manhattan Chinatown, Flushing, Sunset Park, and Dyker Heights. Each of these neighborhood sits on a subway line that leads straight to Manhattan Chinatown with the N,R, and D line. This represents a history of originating in Manhattan Chinatown before breaking away to areas with larger homes and cheaper rent.
+```{r}
+#| warning: false
+#| fig-width: 9
+#| fig-height: 9
+# Map 1: where Chinese New Yorkers live, by neighborhood.
+# Neighborhoods with fewer than 1,000 residents are left gray, because
+# tiny areas can show extreme shares that are not meaningful.
+nta_map <- nta_data |>
+  mutate(share_plot = if_else(total_pop >= 1000, ancestry_share, NA_real_))
+
+ggplot(nta_map) +
+  geom_sf(aes(fill = share_plot), color = "white", linewidth = 0.1) +
+  scale_fill_viridis_c(option = "magma", direction = -1,
+                       labels = scales::percent, na.value = "gray90",
+                       name = "Share of\nresidents") +
+  labs(title = "Chinese New Yorkers by Neighborhood",
+       subtitle = "Share of residents reporting Chinese ancestry (except Taiwanese)",
+       caption = "Source: American Community Survey 2020-2024; NYC Department of City Planning") +
+  theme_void(base_size = 14)
+
+# the three neighborhoods with the highest share (at least 5,000 residents)
+top_ntas <- nta_data |>
+  st_drop_geometry() |>
+  filter(total_pop >= 5000) |>
+  arrange(desc(ancestry_share)) |>
+  head(3) |>
+  select(NTAName, BoroName, ancestry_pop, ancestry_share)
+```
+
+```{r}
+#| warning: false
+#| fig-width: 11
+#| fig-height: 7
+# Map 2: the big Chinese-American metros across the lower 48 states.
+# State outlines come from the Census (downloaded once and saved).
+us_states <- get_acs_cached("acs_states",
+                            geography = "state",
+                            variables = c(total = "B01003_001"),
+                            year = 2024, survey = "acs5") |>
+  filter(!GEOID %in% c("02", "15", "72")) |>      # drop Alaska, Hawaii, Puerto Rico
+  st_transform(5070)
+
+metro_points <- cbsa_data |>
+  filter(!str_detect(NAME, ", (HI|AK|PR)"), totalE >= 250000) |>
+  st_transform(5070) |>
+  st_centroid() |>
+  mutate(share = ancestryE / totalE)
+
+# Honolulu is not on this map (Hawaii is not shown), so we mention it in the subtitle
+honolulu <- cbsa_data |>
+  st_drop_geometry() |>
+  filter(str_detect(NAME, "Honolulu"))
+honolulu_share <- honolulu$ancestryE[1] / honolulu$totalE[1]
+
+ggplot() +
+  geom_sf(data = us_states, fill = "gray95", color = "white") +
+  geom_sf(data = metro_points, aes(size = ancestryE, color = share), alpha = 0.8) +
+  scale_color_viridis_c(option = "magma", direction = -1,
+                        labels = scales::percent, name = "Share of\nmetro") +
+  scale_size_area(max_size = 14, labels = scales::comma,
+                  name = "Chinese\nresidents") +
+  labs(title = "Where Chinese Americans Live Across the US",
+       subtitle = paste0("Metros with 250,000+ residents; Hawaii and Alaska not shown (Urban Honolulu: ",
+                         scales::percent(honolulu_share, accuracy = 0.1), " Chinese)"),
+       caption = "Source: American Community Survey 2020-2024") +
+  theme_void(base_size = 14)
+```
+
+## AI Usage Statement
+
+::: {.callout-note title="AI Usage Statement" collapse="true"}
+
+I used Claude as a coding assistant for help along this project. I also used Claude to guide me through what direction I should be taking, for example what ethnic group would be "better" to study. All non code related text was written by me.
+:::
