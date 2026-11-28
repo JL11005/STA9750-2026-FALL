@@ -224,46 +224,45 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span>fs<span class="sc">::</span><span class="fu">file_exists</span>(pluto_file)) {</span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    base_url <span class="ot">&lt;-</span> <span class="st">"https://data.cityofnewyork.us/resource/64uk-42ks.csv"</span></span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Only ask for the columns we need, not all 108</span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    columns <span class="ot">&lt;-</span> <span class="fu">paste</span>(<span class="st">"bbl"</span>, <span class="st">"borocode"</span>, <span class="st">"bct2020"</span>, <span class="st">"landuse"</span>, <span class="st">"lotarea"</span>,</span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>                     <span class="st">"bldgarea"</span>, <span class="st">"resarea"</span>, <span class="st">"comarea"</span>, <span class="st">"officearea"</span>,</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>                     <span class="st">"retailarea"</span>, <span class="st">"unitsres"</span>, <span class="st">"unitstotal"</span>, <span class="st">"numfloors"</span>,</span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>                     <span class="at">sep =</span> <span class="st">","</span>)</span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    page_size <span class="ot">&lt;-</span> <span class="dv">50000</span>L   </span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    offset <span class="ot">&lt;-</span> <span class="dv">0</span>L          </span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    all_pages <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    keep_going <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> (keep_going) {</span>
-<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>      page_url <span class="ot">&lt;-</span> <span class="fu">paste0</span>(base_url,</span>
-<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>                         <span class="st">"?$select="</span>, columns,</span>
-<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>                         <span class="st">"&amp;$order=bbl"</span>,</span>
-<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>                         <span class="st">"&amp;$limit="</span>, page_size,</span>
-<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>                         <span class="st">"&amp;$offset="</span>, offset)</span>
-<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>      page <span class="ot">&lt;-</span> readr<span class="sc">::</span><span class="fu">read_csv</span>(page_url,</span>
-<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>                              <span class="at">col_types =</span> readr<span class="sc">::</span><span class="fu">cols</span>(<span class="at">.default =</span> <span class="st">"c"</span>))</span>
-<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>      all_pages[[<span class="fu">length</span>(all_pages) <span class="sc">+</span> <span class="dv">1</span>]] <span class="ot">&lt;-</span> page</span>
-<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>      <span class="fu">message</span>(<span class="st">"Downloaded "</span>, offset <span class="sc">+</span> <span class="fu">nrow</span>(page), <span class="st">" rows"</span>)</span>
-<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>      <span class="cf">if</span> (<span class="fu">nrow</span>(page) <span class="sc">&lt;</span> page_size) {</span>
-<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>        keep_going <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
-<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>      }</span>
-<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>      offset <span class="ot">&lt;-</span> offset <span class="sc">+</span> page_size</span>
-<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>      <span class="fu">Sys.sleep</span>(<span class="dv">1</span>)         </span>
-<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a> </span>
-<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>    pluto_all <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(all_pages)</span>
-<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>    readr<span class="sc">::</span><span class="fu">write_csv</span>(pluto_all, pluto_file)</span>
-<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    columns <span class="ot">&lt;-</span> <span class="fu">paste</span>(<span class="st">"bbl"</span>, <span class="st">"borocode"</span>, <span class="st">"bct2020"</span>, <span class="st">"landuse"</span>, <span class="st">"lotarea"</span>,</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>                     <span class="st">"bldgarea"</span>, <span class="st">"resarea"</span>, <span class="st">"comarea"</span>, <span class="st">"officearea"</span>,</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>                     <span class="st">"retailarea"</span>, <span class="st">"unitsres"</span>, <span class="st">"unitstotal"</span>, <span class="st">"numfloors"</span>,</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>                     <span class="at">sep =</span> <span class="st">","</span>)</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    page_size <span class="ot">&lt;-</span> <span class="dv">50000</span>L   </span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    offset <span class="ot">&lt;-</span> <span class="dv">0</span>L          </span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    all_pages <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    keep_going <span class="ot">&lt;-</span> <span class="cn">TRUE</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> (keep_going) {</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>      page_url <span class="ot">&lt;-</span> <span class="fu">paste0</span>(base_url,</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>                         <span class="st">"?$select="</span>, columns,</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>                         <span class="st">"&amp;$order=bbl"</span>,</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>                         <span class="st">"&amp;$limit="</span>, page_size,</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>                         <span class="st">"&amp;$offset="</span>, offset)</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>      page <span class="ot">&lt;-</span> readr<span class="sc">::</span><span class="fu">read_csv</span>(page_url,</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>                              <span class="at">col_types =</span> readr<span class="sc">::</span><span class="fu">cols</span>(<span class="at">.default =</span> <span class="st">"c"</span>))</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>      all_pages[[<span class="fu">length</span>(all_pages) <span class="sc">+</span> <span class="dv">1</span>]] <span class="ot">&lt;-</span> page</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>      <span class="fu">message</span>(<span class="st">"Downloaded "</span>, offset <span class="sc">+</span> <span class="fu">nrow</span>(page), <span class="st">" rows"</span>)</span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>      <span class="cf">if</span> (<span class="fu">nrow</span>(page) <span class="sc">&lt;</span> page_size) {</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>        keep_going <span class="ot">&lt;-</span> <span class="cn">FALSE</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>      }</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>      offset <span class="ot">&lt;-</span> offset <span class="sc">+</span> page_size</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>      <span class="fu">Sys.sleep</span>(<span class="dv">1</span>)         </span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a> </span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>    pluto_all <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(all_pages)</span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>    readr<span class="sc">::</span><span class="fu">write_csv</span>(pluto_all, pluto_file)</span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>  readr<span class="sc">::</span><span class="fu">read_csv</span>(pluto_file, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a>PLUTO <span class="ot">&lt;-</span> <span class="fu">load_pluto</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>  readr<span class="sc">::</span><span class="fu">read_csv</span>(pluto_file, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a>PLUTO <span class="ot">&lt;-</span> <span class="fu">load_pluto</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 </section>
@@ -321,7 +320,7 @@ all geometries</code></pre>
 <summary>Show All Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>nta_population <span class="ot">&lt;-</span> tract_to_nta <span class="sc">|&gt;</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">|&gt;</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(NTA2020)) <span class="sc">|&gt;</span>                  <span class="co"># skip tracts that matched no NTA</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(NTA2020)) <span class="sc">|&gt;</span>                </span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(NTA2020) <span class="sc">|&gt;</span></span>
 <span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarize</span>(</span>
 <span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">total_pop =</span> <span class="fu">sum</span>(totalE, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
@@ -352,7 +351,7 @@ all geometries</code></pre>
 <span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    ),</span>
 <span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">tract_code =</span> <span class="fu">sprintf</span>(<span class="st">"%06d"</span>, <span class="fu">as.integer</span>(bct2020) <span class="sc">%%</span> <span class="dv">1000000</span>L),</span>
 <span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">GEOID =</span> <span class="fu">paste0</span>(<span class="st">"36"</span>, county_code, tract_code),</span>
-<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">officearea =</span> <span class="fu">replace_na</span>(officearea, <span class="dv">0</span>)       <span class="co"># treat missing office area as 0</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">officearea =</span> <span class="fu">replace_na</span>(officearea, <span class="dv">0</span>)    </span>
 <span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>  )</span>
 <span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>pluto_tracts <span class="ot">&lt;-</span> pluto_geo <span class="sc">|&gt;</span></span>
@@ -411,23 +410,23 @@ all geometries</code></pre>
 <span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_source_note</span>(<span class="st">"Source: NYC PLUTO"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="qiegprotsh" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#qiegprotsh table {
+<div id="ucbxeuntjr" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#ucbxeuntjr table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#qiegprotsh thead, #qiegprotsh tbody, #qiegprotsh tfoot, #qiegprotsh tr, #qiegprotsh td, #qiegprotsh th {
+#ucbxeuntjr thead, #ucbxeuntjr tbody, #ucbxeuntjr tfoot, #ucbxeuntjr tr, #ucbxeuntjr td, #ucbxeuntjr th {
   border-style: none;
 }
 
-#qiegprotsh p {
+#ucbxeuntjr p {
   margin: 0;
   padding: 0;
 }
 
-#qiegprotsh .gt_table {
+#ucbxeuntjr .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -453,12 +452,12 @@ all geometries</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#qiegprotsh .gt_caption {
+#ucbxeuntjr .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#qiegprotsh .gt_title {
+#ucbxeuntjr .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -470,7 +469,7 @@ all geometries</code></pre>
   border-bottom-width: 0;
 }
 
-#qiegprotsh .gt_subtitle {
+#ucbxeuntjr .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -482,7 +481,7 @@ all geometries</code></pre>
   border-top-width: 0;
 }
 
-#qiegprotsh .gt_heading {
+#ucbxeuntjr .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -494,13 +493,13 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#qiegprotsh .gt_bottom_border {
+#ucbxeuntjr .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#qiegprotsh .gt_col_headings {
+#ucbxeuntjr .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -515,7 +514,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#qiegprotsh .gt_col_heading {
+#ucbxeuntjr .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -535,7 +534,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#qiegprotsh .gt_column_spanner_outer {
+#ucbxeuntjr .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -547,15 +546,15 @@ all geometries</code></pre>
   padding-right: 4px;
 }
 
-#qiegprotsh .gt_column_spanner_outer:first-child {
+#ucbxeuntjr .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#qiegprotsh .gt_column_spanner_outer:last-child {
+#ucbxeuntjr .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#qiegprotsh .gt_column_spanner {
+#ucbxeuntjr .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -567,11 +566,11 @@ all geometries</code></pre>
   width: 100%;
 }
 
-#qiegprotsh .gt_spanner_row {
+#ucbxeuntjr .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#qiegprotsh .gt_group_heading {
+#ucbxeuntjr .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -597,7 +596,7 @@ all geometries</code></pre>
   text-align: left;
 }
 
-#qiegprotsh .gt_empty_group_heading {
+#ucbxeuntjr .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -612,15 +611,15 @@ all geometries</code></pre>
   vertical-align: middle;
 }
 
-#qiegprotsh .gt_from_md > :first-child {
+#ucbxeuntjr .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#qiegprotsh .gt_from_md > :last-child {
+#ucbxeuntjr .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#qiegprotsh .gt_row {
+#ucbxeuntjr .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -639,7 +638,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#qiegprotsh .gt_stub {
+#ucbxeuntjr .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -652,7 +651,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#qiegprotsh .gt_stub_row_group {
+#ucbxeuntjr .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -666,15 +665,15 @@ all geometries</code></pre>
   vertical-align: top;
 }
 
-#qiegprotsh .gt_row_group_first td {
+#ucbxeuntjr .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#qiegprotsh .gt_row_group_first th {
+#ucbxeuntjr .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#qiegprotsh .gt_summary_row {
+#ucbxeuntjr .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -684,16 +683,16 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#qiegprotsh .gt_first_summary_row {
+#ucbxeuntjr .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#qiegprotsh .gt_first_summary_row.thick {
+#ucbxeuntjr .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#qiegprotsh .gt_last_summary_row {
+#ucbxeuntjr .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -703,7 +702,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#qiegprotsh .gt_grand_summary_row {
+#ucbxeuntjr .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -713,7 +712,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#qiegprotsh .gt_first_grand_summary_row {
+#ucbxeuntjr .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -723,7 +722,7 @@ all geometries</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#qiegprotsh .gt_last_grand_summary_row_top {
+#ucbxeuntjr .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -733,11 +732,11 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#qiegprotsh .gt_striped {
+#ucbxeuntjr .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#qiegprotsh .gt_table_body {
+#ucbxeuntjr .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -746,7 +745,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#qiegprotsh .gt_footnotes {
+#ucbxeuntjr .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -760,7 +759,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#qiegprotsh .gt_footnote {
+#ucbxeuntjr .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -769,7 +768,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#qiegprotsh .gt_sourcenotes {
+#ucbxeuntjr .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -783,7 +782,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#qiegprotsh .gt_sourcenote {
+#ucbxeuntjr .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -791,72 +790,72 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#qiegprotsh .gt_left {
+#ucbxeuntjr .gt_left {
   text-align: left;
 }
 
-#qiegprotsh .gt_center {
+#ucbxeuntjr .gt_center {
   text-align: center;
 }
 
-#qiegprotsh .gt_right {
+#ucbxeuntjr .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#qiegprotsh .gt_font_normal {
+#ucbxeuntjr .gt_font_normal {
   font-weight: normal;
 }
 
-#qiegprotsh .gt_font_bold {
+#ucbxeuntjr .gt_font_bold {
   font-weight: bold;
 }
 
-#qiegprotsh .gt_font_italic {
+#ucbxeuntjr .gt_font_italic {
   font-style: italic;
 }
 
-#qiegprotsh .gt_super {
+#ucbxeuntjr .gt_super {
   font-size: 65%;
 }
 
-#qiegprotsh .gt_footnote_marks {
+#ucbxeuntjr .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#qiegprotsh .gt_asterisk {
+#ucbxeuntjr .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#qiegprotsh .gt_indent_1 {
+#ucbxeuntjr .gt_indent_1 {
   text-indent: 5px;
 }
 
-#qiegprotsh .gt_indent_2 {
+#ucbxeuntjr .gt_indent_2 {
   text-indent: 10px;
 }
 
-#qiegprotsh .gt_indent_3 {
+#ucbxeuntjr .gt_indent_3 {
   text-indent: 15px;
 }
 
-#qiegprotsh .gt_indent_4 {
+#ucbxeuntjr .gt_indent_4 {
   text-indent: 20px;
 }
 
-#qiegprotsh .gt_indent_5 {
+#ucbxeuntjr .gt_indent_5 {
   text-indent: 25px;
 }
 
-#qiegprotsh .katex-display {
+#ucbxeuntjr .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#qiegprotsh div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#ucbxeuntjr div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -950,23 +949,23 @@ all geometries</code></pre>
 <span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_source_note</span>(<span class="st">"Source: American Community Survey 2020-2024; NYC PLUTO"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="vyamrhxjfu" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#vyamrhxjfu table {
+<div id="pumuoqrzxe" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#pumuoqrzxe table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#vyamrhxjfu thead, #vyamrhxjfu tbody, #vyamrhxjfu tfoot, #vyamrhxjfu tr, #vyamrhxjfu td, #vyamrhxjfu th {
+#pumuoqrzxe thead, #pumuoqrzxe tbody, #pumuoqrzxe tfoot, #pumuoqrzxe tr, #pumuoqrzxe td, #pumuoqrzxe th {
   border-style: none;
 }
 
-#vyamrhxjfu p {
+#pumuoqrzxe p {
   margin: 0;
   padding: 0;
 }
 
-#vyamrhxjfu .gt_table {
+#pumuoqrzxe .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -992,12 +991,12 @@ all geometries</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#vyamrhxjfu .gt_caption {
+#pumuoqrzxe .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#vyamrhxjfu .gt_title {
+#pumuoqrzxe .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -1009,7 +1008,7 @@ all geometries</code></pre>
   border-bottom-width: 0;
 }
 
-#vyamrhxjfu .gt_subtitle {
+#pumuoqrzxe .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -1021,7 +1020,7 @@ all geometries</code></pre>
   border-top-width: 0;
 }
 
-#vyamrhxjfu .gt_heading {
+#pumuoqrzxe .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -1033,13 +1032,13 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#vyamrhxjfu .gt_bottom_border {
+#pumuoqrzxe .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#vyamrhxjfu .gt_col_headings {
+#pumuoqrzxe .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -1054,7 +1053,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#vyamrhxjfu .gt_col_heading {
+#pumuoqrzxe .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1074,7 +1073,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#vyamrhxjfu .gt_column_spanner_outer {
+#pumuoqrzxe .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1086,15 +1085,15 @@ all geometries</code></pre>
   padding-right: 4px;
 }
 
-#vyamrhxjfu .gt_column_spanner_outer:first-child {
+#pumuoqrzxe .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#vyamrhxjfu .gt_column_spanner_outer:last-child {
+#pumuoqrzxe .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#vyamrhxjfu .gt_column_spanner {
+#pumuoqrzxe .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -1106,11 +1105,11 @@ all geometries</code></pre>
   width: 100%;
 }
 
-#vyamrhxjfu .gt_spanner_row {
+#pumuoqrzxe .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#vyamrhxjfu .gt_group_heading {
+#pumuoqrzxe .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1136,7 +1135,7 @@ all geometries</code></pre>
   text-align: left;
 }
 
-#vyamrhxjfu .gt_empty_group_heading {
+#pumuoqrzxe .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -1151,15 +1150,15 @@ all geometries</code></pre>
   vertical-align: middle;
 }
 
-#vyamrhxjfu .gt_from_md > :first-child {
+#pumuoqrzxe .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#vyamrhxjfu .gt_from_md > :last-child {
+#pumuoqrzxe .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#vyamrhxjfu .gt_row {
+#pumuoqrzxe .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1178,7 +1177,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#vyamrhxjfu .gt_stub {
+#pumuoqrzxe .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1191,7 +1190,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#vyamrhxjfu .gt_stub_row_group {
+#pumuoqrzxe .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1205,15 +1204,15 @@ all geometries</code></pre>
   vertical-align: top;
 }
 
-#vyamrhxjfu .gt_row_group_first td {
+#pumuoqrzxe .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#vyamrhxjfu .gt_row_group_first th {
+#pumuoqrzxe .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#vyamrhxjfu .gt_summary_row {
+#pumuoqrzxe .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -1223,16 +1222,16 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#vyamrhxjfu .gt_first_summary_row {
+#pumuoqrzxe .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#vyamrhxjfu .gt_first_summary_row.thick {
+#pumuoqrzxe .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#vyamrhxjfu .gt_last_summary_row {
+#pumuoqrzxe .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1242,7 +1241,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#vyamrhxjfu .gt_grand_summary_row {
+#pumuoqrzxe .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -1252,7 +1251,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#vyamrhxjfu .gt_first_grand_summary_row {
+#pumuoqrzxe .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1262,7 +1261,7 @@ all geometries</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#vyamrhxjfu .gt_last_grand_summary_row_top {
+#pumuoqrzxe .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1272,11 +1271,11 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#vyamrhxjfu .gt_striped {
+#pumuoqrzxe .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#vyamrhxjfu .gt_table_body {
+#pumuoqrzxe .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -1285,7 +1284,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#vyamrhxjfu .gt_footnotes {
+#pumuoqrzxe .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -1299,7 +1298,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#vyamrhxjfu .gt_footnote {
+#pumuoqrzxe .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -1308,7 +1307,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#vyamrhxjfu .gt_sourcenotes {
+#pumuoqrzxe .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -1322,7 +1321,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#vyamrhxjfu .gt_sourcenote {
+#pumuoqrzxe .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -1330,72 +1329,72 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#vyamrhxjfu .gt_left {
+#pumuoqrzxe .gt_left {
   text-align: left;
 }
 
-#vyamrhxjfu .gt_center {
+#pumuoqrzxe .gt_center {
   text-align: center;
 }
 
-#vyamrhxjfu .gt_right {
+#pumuoqrzxe .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#vyamrhxjfu .gt_font_normal {
+#pumuoqrzxe .gt_font_normal {
   font-weight: normal;
 }
 
-#vyamrhxjfu .gt_font_bold {
+#pumuoqrzxe .gt_font_bold {
   font-weight: bold;
 }
 
-#vyamrhxjfu .gt_font_italic {
+#pumuoqrzxe .gt_font_italic {
   font-style: italic;
 }
 
-#vyamrhxjfu .gt_super {
+#pumuoqrzxe .gt_super {
   font-size: 65%;
 }
 
-#vyamrhxjfu .gt_footnote_marks {
+#pumuoqrzxe .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#vyamrhxjfu .gt_asterisk {
+#pumuoqrzxe .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#vyamrhxjfu .gt_indent_1 {
+#pumuoqrzxe .gt_indent_1 {
   text-indent: 5px;
 }
 
-#vyamrhxjfu .gt_indent_2 {
+#pumuoqrzxe .gt_indent_2 {
   text-indent: 10px;
 }
 
-#vyamrhxjfu .gt_indent_3 {
+#pumuoqrzxe .gt_indent_3 {
   text-indent: 15px;
 }
 
-#vyamrhxjfu .gt_indent_4 {
+#pumuoqrzxe .gt_indent_4 {
   text-indent: 20px;
 }
 
-#vyamrhxjfu .gt_indent_5 {
+#pumuoqrzxe .gt_indent_5 {
   text-indent: 25px;
 }
 
-#vyamrhxjfu .katex-display {
+#pumuoqrzxe .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#vyamrhxjfu div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#pumuoqrzxe div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -1469,23 +1468,23 @@ all geometries</code></pre>
 <span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_source_note</span>(<span class="st">"Source: American Community Survey 2020-2024; NYC PLUTO"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="ipseoyzlfg" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#ipseoyzlfg table {
+<div id="qshhmevdfv" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#qshhmevdfv table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#ipseoyzlfg thead, #ipseoyzlfg tbody, #ipseoyzlfg tfoot, #ipseoyzlfg tr, #ipseoyzlfg td, #ipseoyzlfg th {
+#qshhmevdfv thead, #qshhmevdfv tbody, #qshhmevdfv tfoot, #qshhmevdfv tr, #qshhmevdfv td, #qshhmevdfv th {
   border-style: none;
 }
 
-#ipseoyzlfg p {
+#qshhmevdfv p {
   margin: 0;
   padding: 0;
 }
 
-#ipseoyzlfg .gt_table {
+#qshhmevdfv .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -1511,12 +1510,12 @@ all geometries</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#ipseoyzlfg .gt_caption {
+#qshhmevdfv .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#ipseoyzlfg .gt_title {
+#qshhmevdfv .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -1528,7 +1527,7 @@ all geometries</code></pre>
   border-bottom-width: 0;
 }
 
-#ipseoyzlfg .gt_subtitle {
+#qshhmevdfv .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -1540,7 +1539,7 @@ all geometries</code></pre>
   border-top-width: 0;
 }
 
-#ipseoyzlfg .gt_heading {
+#qshhmevdfv .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -1552,13 +1551,13 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#ipseoyzlfg .gt_bottom_border {
+#qshhmevdfv .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#ipseoyzlfg .gt_col_headings {
+#qshhmevdfv .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -1573,7 +1572,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#ipseoyzlfg .gt_col_heading {
+#qshhmevdfv .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1593,7 +1592,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#ipseoyzlfg .gt_column_spanner_outer {
+#qshhmevdfv .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1605,15 +1604,15 @@ all geometries</code></pre>
   padding-right: 4px;
 }
 
-#ipseoyzlfg .gt_column_spanner_outer:first-child {
+#qshhmevdfv .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#ipseoyzlfg .gt_column_spanner_outer:last-child {
+#qshhmevdfv .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#ipseoyzlfg .gt_column_spanner {
+#qshhmevdfv .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -1625,11 +1624,11 @@ all geometries</code></pre>
   width: 100%;
 }
 
-#ipseoyzlfg .gt_spanner_row {
+#qshhmevdfv .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#ipseoyzlfg .gt_group_heading {
+#qshhmevdfv .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1655,7 +1654,7 @@ all geometries</code></pre>
   text-align: left;
 }
 
-#ipseoyzlfg .gt_empty_group_heading {
+#qshhmevdfv .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -1670,15 +1669,15 @@ all geometries</code></pre>
   vertical-align: middle;
 }
 
-#ipseoyzlfg .gt_from_md > :first-child {
+#qshhmevdfv .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#ipseoyzlfg .gt_from_md > :last-child {
+#qshhmevdfv .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#ipseoyzlfg .gt_row {
+#qshhmevdfv .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1697,7 +1696,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#ipseoyzlfg .gt_stub {
+#qshhmevdfv .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1710,7 +1709,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#ipseoyzlfg .gt_stub_row_group {
+#qshhmevdfv .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -1724,15 +1723,15 @@ all geometries</code></pre>
   vertical-align: top;
 }
 
-#ipseoyzlfg .gt_row_group_first td {
+#qshhmevdfv .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#ipseoyzlfg .gt_row_group_first th {
+#qshhmevdfv .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#ipseoyzlfg .gt_summary_row {
+#qshhmevdfv .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -1742,16 +1741,16 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#ipseoyzlfg .gt_first_summary_row {
+#qshhmevdfv .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#ipseoyzlfg .gt_first_summary_row.thick {
+#qshhmevdfv .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#ipseoyzlfg .gt_last_summary_row {
+#qshhmevdfv .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1761,7 +1760,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#ipseoyzlfg .gt_grand_summary_row {
+#qshhmevdfv .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -1771,7 +1770,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#ipseoyzlfg .gt_first_grand_summary_row {
+#qshhmevdfv .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1781,7 +1780,7 @@ all geometries</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#ipseoyzlfg .gt_last_grand_summary_row_top {
+#qshhmevdfv .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -1791,11 +1790,11 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#ipseoyzlfg .gt_striped {
+#qshhmevdfv .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#ipseoyzlfg .gt_table_body {
+#qshhmevdfv .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -1804,7 +1803,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#ipseoyzlfg .gt_footnotes {
+#qshhmevdfv .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -1818,7 +1817,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#ipseoyzlfg .gt_footnote {
+#qshhmevdfv .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -1827,7 +1826,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#ipseoyzlfg .gt_sourcenotes {
+#qshhmevdfv .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -1841,7 +1840,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#ipseoyzlfg .gt_sourcenote {
+#qshhmevdfv .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -1849,72 +1848,72 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#ipseoyzlfg .gt_left {
+#qshhmevdfv .gt_left {
   text-align: left;
 }
 
-#ipseoyzlfg .gt_center {
+#qshhmevdfv .gt_center {
   text-align: center;
 }
 
-#ipseoyzlfg .gt_right {
+#qshhmevdfv .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#ipseoyzlfg .gt_font_normal {
+#qshhmevdfv .gt_font_normal {
   font-weight: normal;
 }
 
-#ipseoyzlfg .gt_font_bold {
+#qshhmevdfv .gt_font_bold {
   font-weight: bold;
 }
 
-#ipseoyzlfg .gt_font_italic {
+#qshhmevdfv .gt_font_italic {
   font-style: italic;
 }
 
-#ipseoyzlfg .gt_super {
+#qshhmevdfv .gt_super {
   font-size: 65%;
 }
 
-#ipseoyzlfg .gt_footnote_marks {
+#qshhmevdfv .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#ipseoyzlfg .gt_asterisk {
+#qshhmevdfv .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#ipseoyzlfg .gt_indent_1 {
+#qshhmevdfv .gt_indent_1 {
   text-indent: 5px;
 }
 
-#ipseoyzlfg .gt_indent_2 {
+#qshhmevdfv .gt_indent_2 {
   text-indent: 10px;
 }
 
-#ipseoyzlfg .gt_indent_3 {
+#qshhmevdfv .gt_indent_3 {
   text-indent: 15px;
 }
 
-#ipseoyzlfg .gt_indent_4 {
+#qshhmevdfv .gt_indent_4 {
   text-indent: 20px;
 }
 
-#ipseoyzlfg .gt_indent_5 {
+#qshhmevdfv .gt_indent_5 {
   text-indent: 25px;
 }
 
-#ipseoyzlfg .katex-display {
+#qshhmevdfv .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#ipseoyzlfg div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#qshhmevdfv div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -2002,23 +2001,23 @@ all geometries</code></pre>
 <span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_source_note</span>(<span class="st">"Source: American Community Survey 2020-2024; metros with 500,000+ residents"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="odfmcbvqpi" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#odfmcbvqpi table {
+<div id="gtyetmstuk" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#gtyetmstuk table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#odfmcbvqpi thead, #odfmcbvqpi tbody, #odfmcbvqpi tfoot, #odfmcbvqpi tr, #odfmcbvqpi td, #odfmcbvqpi th {
+#gtyetmstuk thead, #gtyetmstuk tbody, #gtyetmstuk tfoot, #gtyetmstuk tr, #gtyetmstuk td, #gtyetmstuk th {
   border-style: none;
 }
 
-#odfmcbvqpi p {
+#gtyetmstuk p {
   margin: 0;
   padding: 0;
 }
 
-#odfmcbvqpi .gt_table {
+#gtyetmstuk .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -2044,12 +2043,12 @@ all geometries</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#odfmcbvqpi .gt_caption {
+#gtyetmstuk .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#odfmcbvqpi .gt_title {
+#gtyetmstuk .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -2061,7 +2060,7 @@ all geometries</code></pre>
   border-bottom-width: 0;
 }
 
-#odfmcbvqpi .gt_subtitle {
+#gtyetmstuk .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -2073,7 +2072,7 @@ all geometries</code></pre>
   border-top-width: 0;
 }
 
-#odfmcbvqpi .gt_heading {
+#gtyetmstuk .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -2085,13 +2084,13 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#odfmcbvqpi .gt_bottom_border {
+#gtyetmstuk .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#odfmcbvqpi .gt_col_headings {
+#gtyetmstuk .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2106,7 +2105,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#odfmcbvqpi .gt_col_heading {
+#gtyetmstuk .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2126,7 +2125,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#odfmcbvqpi .gt_column_spanner_outer {
+#gtyetmstuk .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2138,15 +2137,15 @@ all geometries</code></pre>
   padding-right: 4px;
 }
 
-#odfmcbvqpi .gt_column_spanner_outer:first-child {
+#gtyetmstuk .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#odfmcbvqpi .gt_column_spanner_outer:last-child {
+#gtyetmstuk .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#odfmcbvqpi .gt_column_spanner {
+#gtyetmstuk .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -2158,11 +2157,11 @@ all geometries</code></pre>
   width: 100%;
 }
 
-#odfmcbvqpi .gt_spanner_row {
+#gtyetmstuk .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#odfmcbvqpi .gt_group_heading {
+#gtyetmstuk .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2188,7 +2187,7 @@ all geometries</code></pre>
   text-align: left;
 }
 
-#odfmcbvqpi .gt_empty_group_heading {
+#gtyetmstuk .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -2203,15 +2202,15 @@ all geometries</code></pre>
   vertical-align: middle;
 }
 
-#odfmcbvqpi .gt_from_md > :first-child {
+#gtyetmstuk .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#odfmcbvqpi .gt_from_md > :last-child {
+#gtyetmstuk .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#odfmcbvqpi .gt_row {
+#gtyetmstuk .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2230,7 +2229,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#odfmcbvqpi .gt_stub {
+#gtyetmstuk .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2243,7 +2242,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#odfmcbvqpi .gt_stub_row_group {
+#gtyetmstuk .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2257,15 +2256,15 @@ all geometries</code></pre>
   vertical-align: top;
 }
 
-#odfmcbvqpi .gt_row_group_first td {
+#gtyetmstuk .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#odfmcbvqpi .gt_row_group_first th {
+#gtyetmstuk .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#odfmcbvqpi .gt_summary_row {
+#gtyetmstuk .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2275,16 +2274,16 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#odfmcbvqpi .gt_first_summary_row {
+#gtyetmstuk .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#odfmcbvqpi .gt_first_summary_row.thick {
+#gtyetmstuk .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#odfmcbvqpi .gt_last_summary_row {
+#gtyetmstuk .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2294,7 +2293,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#odfmcbvqpi .gt_grand_summary_row {
+#gtyetmstuk .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2304,7 +2303,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#odfmcbvqpi .gt_first_grand_summary_row {
+#gtyetmstuk .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2314,7 +2313,7 @@ all geometries</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#odfmcbvqpi .gt_last_grand_summary_row_top {
+#gtyetmstuk .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2324,11 +2323,11 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#odfmcbvqpi .gt_striped {
+#gtyetmstuk .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#odfmcbvqpi .gt_table_body {
+#gtyetmstuk .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2337,7 +2336,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#odfmcbvqpi .gt_footnotes {
+#gtyetmstuk .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2351,7 +2350,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#odfmcbvqpi .gt_footnote {
+#gtyetmstuk .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -2360,7 +2359,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#odfmcbvqpi .gt_sourcenotes {
+#gtyetmstuk .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2374,7 +2373,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#odfmcbvqpi .gt_sourcenote {
+#gtyetmstuk .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -2382,72 +2381,72 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#odfmcbvqpi .gt_left {
+#gtyetmstuk .gt_left {
   text-align: left;
 }
 
-#odfmcbvqpi .gt_center {
+#gtyetmstuk .gt_center {
   text-align: center;
 }
 
-#odfmcbvqpi .gt_right {
+#gtyetmstuk .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#odfmcbvqpi .gt_font_normal {
+#gtyetmstuk .gt_font_normal {
   font-weight: normal;
 }
 
-#odfmcbvqpi .gt_font_bold {
+#gtyetmstuk .gt_font_bold {
   font-weight: bold;
 }
 
-#odfmcbvqpi .gt_font_italic {
+#gtyetmstuk .gt_font_italic {
   font-style: italic;
 }
 
-#odfmcbvqpi .gt_super {
+#gtyetmstuk .gt_super {
   font-size: 65%;
 }
 
-#odfmcbvqpi .gt_footnote_marks {
+#gtyetmstuk .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#odfmcbvqpi .gt_asterisk {
+#gtyetmstuk .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#odfmcbvqpi .gt_indent_1 {
+#gtyetmstuk .gt_indent_1 {
   text-indent: 5px;
 }
 
-#odfmcbvqpi .gt_indent_2 {
+#gtyetmstuk .gt_indent_2 {
   text-indent: 10px;
 }
 
-#odfmcbvqpi .gt_indent_3 {
+#gtyetmstuk .gt_indent_3 {
   text-indent: 15px;
 }
 
-#odfmcbvqpi .gt_indent_4 {
+#gtyetmstuk .gt_indent_4 {
   text-indent: 20px;
 }
 
-#odfmcbvqpi .gt_indent_5 {
+#gtyetmstuk .gt_indent_5 {
   text-indent: 25px;
 }
 
-#odfmcbvqpi .katex-display {
+#gtyetmstuk .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#odfmcbvqpi div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#gtyetmstuk div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -2583,45 +2582,44 @@ all geometries</code></pre>
 <span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>nyc_ancestry <span class="ot">&lt;-</span> <span class="fu">sum</span>(nyc_tracts<span class="sc">$</span>ancestryE)          <span class="co"># the five boroughs</span></span>
 <span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>nyc_pct_of_us <span class="ot">&lt;-</span> nyc_ancestry <span class="sc">/</span> us_ancestry</span>
 <span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a><span class="co"># the six metros with the most Chinese residents (NYC's metro should be on it)</span></span>
-<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>metro_counts <span class="ot">&lt;-</span> cbsa_data <span class="sc">|&gt;</span></span>
-<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">|&gt;</span></span>
-<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(ancestryE)) <span class="sc">|&gt;</span></span>
-<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">head</span>(<span class="dv">6</span>) <span class="sc">|&gt;</span></span>
-<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">metro =</span> <span class="fu">str_remove</span>(NAME, <span class="st">" Metro Area"</span>),</span>
-<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>         <span class="at">share_of_us =</span> ancestryE <span class="sc">/</span> us_ancestry) <span class="sc">|&gt;</span></span>
-<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(metro, ancestryE, share_of_us)</span>
-<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>is_nyc_metro <span class="ot">&lt;-</span> <span class="fu">str_detect</span>(metro_counts<span class="sc">$</span>metro, <span class="st">"New York-Newark"</span>)</span>
-<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>nyc_metro_pct_of_us <span class="ot">&lt;-</span> <span class="fu">sum</span>(metro_counts<span class="sc">$</span>share_of_us[is_nyc_metro])</span>
-<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a>other_metros_pct <span class="ot">&lt;-</span> <span class="fu">sum</span>(metro_counts<span class="sc">$</span>share_of_us[<span class="sc">!</span>is_nyc_metro])</span>
-<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>metro_counts <span class="sc">|&gt;</span></span>
-<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">gt</span>() <span class="sc">|&gt;</span></span>
-<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cols_label</span>(<span class="at">metro =</span> <span class="st">"Metro Area"</span>, <span class="at">ancestryE =</span> <span class="st">"Chinese Residents"</span>,</span>
-<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a>             <span class="at">share_of_us =</span> <span class="st">"Share of All US Chinese Residents"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fmt_number</span>(ancestryE, <span class="at">decimals =</span> <span class="dv">0</span>) <span class="sc">|&gt;</span></span>
-<span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fmt_percent</span>(share_of_us, <span class="at">decimals =</span> <span class="dv">1</span>) <span class="sc">|&gt;</span></span>
-<span id="cb18-31"><a href="#cb18-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_source_note</span>(<span class="st">"Source: American Community Survey 2020-2024"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>metro_counts <span class="ot">&lt;-</span> cbsa_data <span class="sc">|&gt;</span></span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">|&gt;</span></span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(ancestryE)) <span class="sc">|&gt;</span></span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">head</span>(<span class="dv">6</span>) <span class="sc">|&gt;</span></span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">metro =</span> <span class="fu">str_remove</span>(NAME, <span class="st">" Metro Area"</span>),</span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>         <span class="at">share_of_us =</span> ancestryE <span class="sc">/</span> us_ancestry) <span class="sc">|&gt;</span></span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(metro, ancestryE, share_of_us)</span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>is_nyc_metro <span class="ot">&lt;-</span> <span class="fu">str_detect</span>(metro_counts<span class="sc">$</span>metro, <span class="st">"New York-Newark"</span>)</span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>nyc_metro_pct_of_us <span class="ot">&lt;-</span> <span class="fu">sum</span>(metro_counts<span class="sc">$</span>share_of_us[is_nyc_metro])</span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>other_metros_pct <span class="ot">&lt;-</span> <span class="fu">sum</span>(metro_counts<span class="sc">$</span>share_of_us[<span class="sc">!</span>is_nyc_metro])</span>
+<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-24"><a href="#cb18-24" aria-hidden="true" tabindex="-1"></a>metro_counts <span class="sc">|&gt;</span></span>
+<span id="cb18-25"><a href="#cb18-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">gt</span>() <span class="sc">|&gt;</span></span>
+<span id="cb18-26"><a href="#cb18-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cols_label</span>(<span class="at">metro =</span> <span class="st">"Metro Area"</span>, <span class="at">ancestryE =</span> <span class="st">"Chinese Residents"</span>,</span>
+<span id="cb18-27"><a href="#cb18-27" aria-hidden="true" tabindex="-1"></a>             <span class="at">share_of_us =</span> <span class="st">"Share of All US Chinese Residents"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb18-28"><a href="#cb18-28" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fmt_number</span>(ancestryE, <span class="at">decimals =</span> <span class="dv">0</span>) <span class="sc">|&gt;</span></span>
+<span id="cb18-29"><a href="#cb18-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fmt_percent</span>(share_of_us, <span class="at">decimals =</span> <span class="dv">1</span>) <span class="sc">|&gt;</span></span>
+<span id="cb18-30"><a href="#cb18-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_source_note</span>(<span class="st">"Source: American Community Survey 2020-2024"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="btrtkguuty" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#btrtkguuty table {
+<div id="eiawlowffn" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#eiawlowffn table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#btrtkguuty thead, #btrtkguuty tbody, #btrtkguuty tfoot, #btrtkguuty tr, #btrtkguuty td, #btrtkguuty th {
+#eiawlowffn thead, #eiawlowffn tbody, #eiawlowffn tfoot, #eiawlowffn tr, #eiawlowffn td, #eiawlowffn th {
   border-style: none;
 }
 
-#btrtkguuty p {
+#eiawlowffn p {
   margin: 0;
   padding: 0;
 }
 
-#btrtkguuty .gt_table {
+#eiawlowffn .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -2647,12 +2645,12 @@ all geometries</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#btrtkguuty .gt_caption {
+#eiawlowffn .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#btrtkguuty .gt_title {
+#eiawlowffn .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -2664,7 +2662,7 @@ all geometries</code></pre>
   border-bottom-width: 0;
 }
 
-#btrtkguuty .gt_subtitle {
+#eiawlowffn .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -2676,7 +2674,7 @@ all geometries</code></pre>
   border-top-width: 0;
 }
 
-#btrtkguuty .gt_heading {
+#eiawlowffn .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -2688,13 +2686,13 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#btrtkguuty .gt_bottom_border {
+#eiawlowffn .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#btrtkguuty .gt_col_headings {
+#eiawlowffn .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2709,7 +2707,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#btrtkguuty .gt_col_heading {
+#eiawlowffn .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2729,7 +2727,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#btrtkguuty .gt_column_spanner_outer {
+#eiawlowffn .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2741,15 +2739,15 @@ all geometries</code></pre>
   padding-right: 4px;
 }
 
-#btrtkguuty .gt_column_spanner_outer:first-child {
+#eiawlowffn .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#btrtkguuty .gt_column_spanner_outer:last-child {
+#eiawlowffn .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#btrtkguuty .gt_column_spanner {
+#eiawlowffn .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -2761,11 +2759,11 @@ all geometries</code></pre>
   width: 100%;
 }
 
-#btrtkguuty .gt_spanner_row {
+#eiawlowffn .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#btrtkguuty .gt_group_heading {
+#eiawlowffn .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2791,7 +2789,7 @@ all geometries</code></pre>
   text-align: left;
 }
 
-#btrtkguuty .gt_empty_group_heading {
+#eiawlowffn .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -2806,15 +2804,15 @@ all geometries</code></pre>
   vertical-align: middle;
 }
 
-#btrtkguuty .gt_from_md > :first-child {
+#eiawlowffn .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#btrtkguuty .gt_from_md > :last-child {
+#eiawlowffn .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#btrtkguuty .gt_row {
+#eiawlowffn .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2833,7 +2831,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#btrtkguuty .gt_stub {
+#eiawlowffn .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2846,7 +2844,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#btrtkguuty .gt_stub_row_group {
+#eiawlowffn .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -2860,15 +2858,15 @@ all geometries</code></pre>
   vertical-align: top;
 }
 
-#btrtkguuty .gt_row_group_first td {
+#eiawlowffn .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#btrtkguuty .gt_row_group_first th {
+#eiawlowffn .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#btrtkguuty .gt_summary_row {
+#eiawlowffn .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2878,16 +2876,16 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#btrtkguuty .gt_first_summary_row {
+#eiawlowffn .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#btrtkguuty .gt_first_summary_row.thick {
+#eiawlowffn .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#btrtkguuty .gt_last_summary_row {
+#eiawlowffn .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2897,7 +2895,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#btrtkguuty .gt_grand_summary_row {
+#eiawlowffn .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -2907,7 +2905,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#btrtkguuty .gt_first_grand_summary_row {
+#eiawlowffn .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2917,7 +2915,7 @@ all geometries</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#btrtkguuty .gt_last_grand_summary_row_top {
+#eiawlowffn .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -2927,11 +2925,11 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#btrtkguuty .gt_striped {
+#eiawlowffn .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#btrtkguuty .gt_table_body {
+#eiawlowffn .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -2940,7 +2938,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#btrtkguuty .gt_footnotes {
+#eiawlowffn .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2954,7 +2952,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#btrtkguuty .gt_footnote {
+#eiawlowffn .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -2963,7 +2961,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#btrtkguuty .gt_sourcenotes {
+#eiawlowffn .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -2977,7 +2975,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#btrtkguuty .gt_sourcenote {
+#eiawlowffn .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -2985,72 +2983,72 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#btrtkguuty .gt_left {
+#eiawlowffn .gt_left {
   text-align: left;
 }
 
-#btrtkguuty .gt_center {
+#eiawlowffn .gt_center {
   text-align: center;
 }
 
-#btrtkguuty .gt_right {
+#eiawlowffn .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#btrtkguuty .gt_font_normal {
+#eiawlowffn .gt_font_normal {
   font-weight: normal;
 }
 
-#btrtkguuty .gt_font_bold {
+#eiawlowffn .gt_font_bold {
   font-weight: bold;
 }
 
-#btrtkguuty .gt_font_italic {
+#eiawlowffn .gt_font_italic {
   font-style: italic;
 }
 
-#btrtkguuty .gt_super {
+#eiawlowffn .gt_super {
   font-size: 65%;
 }
 
-#btrtkguuty .gt_footnote_marks {
+#eiawlowffn .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#btrtkguuty .gt_asterisk {
+#eiawlowffn .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#btrtkguuty .gt_indent_1 {
+#eiawlowffn .gt_indent_1 {
   text-indent: 5px;
 }
 
-#btrtkguuty .gt_indent_2 {
+#eiawlowffn .gt_indent_2 {
   text-indent: 10px;
 }
 
-#btrtkguuty .gt_indent_3 {
+#eiawlowffn .gt_indent_3 {
   text-indent: 15px;
 }
 
-#btrtkguuty .gt_indent_4 {
+#eiawlowffn .gt_indent_4 {
   text-indent: 20px;
 }
 
-#btrtkguuty .gt_indent_5 {
+#eiawlowffn .gt_indent_5 {
   text-indent: 25px;
 }
 
-#btrtkguuty .katex-display {
+#eiawlowffn .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#btrtkguuty div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#eiawlowffn div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -3172,23 +3170,23 @@ all geometries</code></pre>
 <span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_source_note</span>(<span class="st">"Source: NYC PLUTO (number of floors); heights over 110 floors removed as errors"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="lbvempirrq" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#lbvempirrq table {
+<div id="inuzgkreqq" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#inuzgkreqq table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#lbvempirrq thead, #lbvempirrq tbody, #lbvempirrq tfoot, #lbvempirrq tr, #lbvempirrq td, #lbvempirrq th {
+#inuzgkreqq thead, #inuzgkreqq tbody, #inuzgkreqq tfoot, #inuzgkreqq tr, #inuzgkreqq td, #inuzgkreqq th {
   border-style: none;
 }
 
-#lbvempirrq p {
+#inuzgkreqq p {
   margin: 0;
   padding: 0;
 }
 
-#lbvempirrq .gt_table {
+#inuzgkreqq .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -3214,12 +3212,12 @@ all geometries</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#lbvempirrq .gt_caption {
+#inuzgkreqq .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#lbvempirrq .gt_title {
+#inuzgkreqq .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -3231,7 +3229,7 @@ all geometries</code></pre>
   border-bottom-width: 0;
 }
 
-#lbvempirrq .gt_subtitle {
+#inuzgkreqq .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -3243,7 +3241,7 @@ all geometries</code></pre>
   border-top-width: 0;
 }
 
-#lbvempirrq .gt_heading {
+#inuzgkreqq .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -3255,13 +3253,13 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#lbvempirrq .gt_bottom_border {
+#inuzgkreqq .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#lbvempirrq .gt_col_headings {
+#inuzgkreqq .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3276,7 +3274,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#lbvempirrq .gt_col_heading {
+#inuzgkreqq .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3296,7 +3294,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#lbvempirrq .gt_column_spanner_outer {
+#inuzgkreqq .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3308,15 +3306,15 @@ all geometries</code></pre>
   padding-right: 4px;
 }
 
-#lbvempirrq .gt_column_spanner_outer:first-child {
+#inuzgkreqq .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#lbvempirrq .gt_column_spanner_outer:last-child {
+#inuzgkreqq .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#lbvempirrq .gt_column_spanner {
+#inuzgkreqq .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -3328,11 +3326,11 @@ all geometries</code></pre>
   width: 100%;
 }
 
-#lbvempirrq .gt_spanner_row {
+#inuzgkreqq .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#lbvempirrq .gt_group_heading {
+#inuzgkreqq .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3358,7 +3356,7 @@ all geometries</code></pre>
   text-align: left;
 }
 
-#lbvempirrq .gt_empty_group_heading {
+#inuzgkreqq .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -3373,15 +3371,15 @@ all geometries</code></pre>
   vertical-align: middle;
 }
 
-#lbvempirrq .gt_from_md > :first-child {
+#inuzgkreqq .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#lbvempirrq .gt_from_md > :last-child {
+#inuzgkreqq .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#lbvempirrq .gt_row {
+#inuzgkreqq .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3400,7 +3398,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#lbvempirrq .gt_stub {
+#inuzgkreqq .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3413,7 +3411,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#lbvempirrq .gt_stub_row_group {
+#inuzgkreqq .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3427,15 +3425,15 @@ all geometries</code></pre>
   vertical-align: top;
 }
 
-#lbvempirrq .gt_row_group_first td {
+#inuzgkreqq .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#lbvempirrq .gt_row_group_first th {
+#inuzgkreqq .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#lbvempirrq .gt_summary_row {
+#inuzgkreqq .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -3445,16 +3443,16 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#lbvempirrq .gt_first_summary_row {
+#inuzgkreqq .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#lbvempirrq .gt_first_summary_row.thick {
+#inuzgkreqq .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#lbvempirrq .gt_last_summary_row {
+#inuzgkreqq .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3464,7 +3462,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#lbvempirrq .gt_grand_summary_row {
+#inuzgkreqq .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -3474,7 +3472,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#lbvempirrq .gt_first_grand_summary_row {
+#inuzgkreqq .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3484,7 +3482,7 @@ all geometries</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#lbvempirrq .gt_last_grand_summary_row_top {
+#inuzgkreqq .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3494,11 +3492,11 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#lbvempirrq .gt_striped {
+#inuzgkreqq .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#lbvempirrq .gt_table_body {
+#inuzgkreqq .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3507,7 +3505,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#lbvempirrq .gt_footnotes {
+#inuzgkreqq .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -3521,7 +3519,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#lbvempirrq .gt_footnote {
+#inuzgkreqq .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -3530,7 +3528,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#lbvempirrq .gt_sourcenotes {
+#inuzgkreqq .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -3544,7 +3542,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#lbvempirrq .gt_sourcenote {
+#inuzgkreqq .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -3552,72 +3550,72 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#lbvempirrq .gt_left {
+#inuzgkreqq .gt_left {
   text-align: left;
 }
 
-#lbvempirrq .gt_center {
+#inuzgkreqq .gt_center {
   text-align: center;
 }
 
-#lbvempirrq .gt_right {
+#inuzgkreqq .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#lbvempirrq .gt_font_normal {
+#inuzgkreqq .gt_font_normal {
   font-weight: normal;
 }
 
-#lbvempirrq .gt_font_bold {
+#inuzgkreqq .gt_font_bold {
   font-weight: bold;
 }
 
-#lbvempirrq .gt_font_italic {
+#inuzgkreqq .gt_font_italic {
   font-style: italic;
 }
 
-#lbvempirrq .gt_super {
+#inuzgkreqq .gt_super {
   font-size: 65%;
 }
 
-#lbvempirrq .gt_footnote_marks {
+#inuzgkreqq .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#lbvempirrq .gt_asterisk {
+#inuzgkreqq .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#lbvempirrq .gt_indent_1 {
+#inuzgkreqq .gt_indent_1 {
   text-indent: 5px;
 }
 
-#lbvempirrq .gt_indent_2 {
+#inuzgkreqq .gt_indent_2 {
   text-indent: 10px;
 }
 
-#lbvempirrq .gt_indent_3 {
+#inuzgkreqq .gt_indent_3 {
   text-indent: 15px;
 }
 
-#lbvempirrq .gt_indent_4 {
+#inuzgkreqq .gt_indent_4 {
   text-indent: 20px;
 }
 
-#lbvempirrq .gt_indent_5 {
+#inuzgkreqq .gt_indent_5 {
   text-indent: 25px;
 }
 
-#lbvempirrq .katex-display {
+#inuzgkreqq .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#lbvempirrq div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#inuzgkreqq div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -3744,23 +3742,23 @@ all geometries</code></pre>
 <span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tab_source_note</span>(<span class="st">"Source: American Community Survey 2020-2024; NYC PLUTO"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="cgjjrbypcm" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#cgjjrbypcm table {
+<div id="fvqlgvpwpb" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#fvqlgvpwpb table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#cgjjrbypcm thead, #cgjjrbypcm tbody, #cgjjrbypcm tfoot, #cgjjrbypcm tr, #cgjjrbypcm td, #cgjjrbypcm th {
+#fvqlgvpwpb thead, #fvqlgvpwpb tbody, #fvqlgvpwpb tfoot, #fvqlgvpwpb tr, #fvqlgvpwpb td, #fvqlgvpwpb th {
   border-style: none;
 }
 
-#cgjjrbypcm p {
+#fvqlgvpwpb p {
   margin: 0;
   padding: 0;
 }
 
-#cgjjrbypcm .gt_table {
+#fvqlgvpwpb .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -3786,12 +3784,12 @@ all geometries</code></pre>
   border-left-color: #D3D3D3;
 }
 
-#cgjjrbypcm .gt_caption {
+#fvqlgvpwpb .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#cgjjrbypcm .gt_title {
+#fvqlgvpwpb .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -3803,7 +3801,7 @@ all geometries</code></pre>
   border-bottom-width: 0;
 }
 
-#cgjjrbypcm .gt_subtitle {
+#fvqlgvpwpb .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -3815,7 +3813,7 @@ all geometries</code></pre>
   border-top-width: 0;
 }
 
-#cgjjrbypcm .gt_heading {
+#fvqlgvpwpb .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -3827,13 +3825,13 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#cgjjrbypcm .gt_bottom_border {
+#fvqlgvpwpb .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#cgjjrbypcm .gt_col_headings {
+#fvqlgvpwpb .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -3848,7 +3846,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#cgjjrbypcm .gt_col_heading {
+#fvqlgvpwpb .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3868,7 +3866,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#cgjjrbypcm .gt_column_spanner_outer {
+#fvqlgvpwpb .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3880,15 +3878,15 @@ all geometries</code></pre>
   padding-right: 4px;
 }
 
-#cgjjrbypcm .gt_column_spanner_outer:first-child {
+#fvqlgvpwpb .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#cgjjrbypcm .gt_column_spanner_outer:last-child {
+#fvqlgvpwpb .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#cgjjrbypcm .gt_column_spanner {
+#fvqlgvpwpb .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -3900,11 +3898,11 @@ all geometries</code></pre>
   width: 100%;
 }
 
-#cgjjrbypcm .gt_spanner_row {
+#fvqlgvpwpb .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#cgjjrbypcm .gt_group_heading {
+#fvqlgvpwpb .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3930,7 +3928,7 @@ all geometries</code></pre>
   text-align: left;
 }
 
-#cgjjrbypcm .gt_empty_group_heading {
+#fvqlgvpwpb .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -3945,15 +3943,15 @@ all geometries</code></pre>
   vertical-align: middle;
 }
 
-#cgjjrbypcm .gt_from_md > :first-child {
+#fvqlgvpwpb .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#cgjjrbypcm .gt_from_md > :last-child {
+#fvqlgvpwpb .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#cgjjrbypcm .gt_row {
+#fvqlgvpwpb .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -3972,7 +3970,7 @@ all geometries</code></pre>
   overflow-x: hidden;
 }
 
-#cgjjrbypcm .gt_stub {
+#fvqlgvpwpb .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3985,7 +3983,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#cgjjrbypcm .gt_stub_row_group {
+#fvqlgvpwpb .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -3999,15 +3997,15 @@ all geometries</code></pre>
   vertical-align: top;
 }
 
-#cgjjrbypcm .gt_row_group_first td {
+#fvqlgvpwpb .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#cgjjrbypcm .gt_row_group_first th {
+#fvqlgvpwpb .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#cgjjrbypcm .gt_summary_row {
+#fvqlgvpwpb .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -4017,16 +4015,16 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#cgjjrbypcm .gt_first_summary_row {
+#fvqlgvpwpb .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#cgjjrbypcm .gt_first_summary_row.thick {
+#fvqlgvpwpb .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#cgjjrbypcm .gt_last_summary_row {
+#fvqlgvpwpb .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4036,7 +4034,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#cgjjrbypcm .gt_grand_summary_row {
+#fvqlgvpwpb .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -4046,7 +4044,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#cgjjrbypcm .gt_first_grand_summary_row {
+#fvqlgvpwpb .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4056,7 +4054,7 @@ all geometries</code></pre>
   border-top-color: #D3D3D3;
 }
 
-#cgjjrbypcm .gt_last_grand_summary_row_top {
+#fvqlgvpwpb .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -4066,11 +4064,11 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#cgjjrbypcm .gt_striped {
+#fvqlgvpwpb .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#cgjjrbypcm .gt_table_body {
+#fvqlgvpwpb .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -4079,7 +4077,7 @@ all geometries</code></pre>
   border-bottom-color: #D3D3D3;
 }
 
-#cgjjrbypcm .gt_footnotes {
+#fvqlgvpwpb .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -4093,7 +4091,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#cgjjrbypcm .gt_footnote {
+#fvqlgvpwpb .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -4102,7 +4100,7 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#cgjjrbypcm .gt_sourcenotes {
+#fvqlgvpwpb .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -4116,7 +4114,7 @@ all geometries</code></pre>
   border-right-color: #D3D3D3;
 }
 
-#cgjjrbypcm .gt_sourcenote {
+#fvqlgvpwpb .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -4124,72 +4122,72 @@ all geometries</code></pre>
   padding-right: 5px;
 }
 
-#cgjjrbypcm .gt_left {
+#fvqlgvpwpb .gt_left {
   text-align: left;
 }
 
-#cgjjrbypcm .gt_center {
+#fvqlgvpwpb .gt_center {
   text-align: center;
 }
 
-#cgjjrbypcm .gt_right {
+#fvqlgvpwpb .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#cgjjrbypcm .gt_font_normal {
+#fvqlgvpwpb .gt_font_normal {
   font-weight: normal;
 }
 
-#cgjjrbypcm .gt_font_bold {
+#fvqlgvpwpb .gt_font_bold {
   font-weight: bold;
 }
 
-#cgjjrbypcm .gt_font_italic {
+#fvqlgvpwpb .gt_font_italic {
   font-style: italic;
 }
 
-#cgjjrbypcm .gt_super {
+#fvqlgvpwpb .gt_super {
   font-size: 65%;
 }
 
-#cgjjrbypcm .gt_footnote_marks {
+#fvqlgvpwpb .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#cgjjrbypcm .gt_asterisk {
+#fvqlgvpwpb .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#cgjjrbypcm .gt_indent_1 {
+#fvqlgvpwpb .gt_indent_1 {
   text-indent: 5px;
 }
 
-#cgjjrbypcm .gt_indent_2 {
+#fvqlgvpwpb .gt_indent_2 {
   text-indent: 10px;
 }
 
-#cgjjrbypcm .gt_indent_3 {
+#fvqlgvpwpb .gt_indent_3 {
   text-indent: 15px;
 }
 
-#cgjjrbypcm .gt_indent_4 {
+#fvqlgvpwpb .gt_indent_4 {
   text-indent: 20px;
 }
 
-#cgjjrbypcm .gt_indent_5 {
+#fvqlgvpwpb .gt_indent_5 {
   text-indent: 25px;
 }
 
-#cgjjrbypcm .katex-display {
+#fvqlgvpwpb .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#cgjjrbypcm div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#fvqlgvpwpb div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>

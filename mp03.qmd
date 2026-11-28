@@ -62,7 +62,6 @@ load_pluto <- function() {
   if (!fs::file_exists(pluto_file)) {
     base_url <- "https://data.cityofnewyork.us/resource/64uk-42ks.csv"
 
-    # Only ask for the columns we need, not all 108
     columns <- paste("bbl", "borocode", "bct2020", "landuse", "lotarea",
                      "bldgarea", "resarea", "comarea", "officearea",
                      "retailarea", "unitsres", "unitstotal", "numfloors",
@@ -147,7 +146,7 @@ tract_to_nta <- st_join(nyc_tracts, NYC_NTA, largest = TRUE)
 
 nta_population <- tract_to_nta |>
   st_drop_geometry() |>
-  filter(!is.na(NTA2020)) |>                  # skip tracts that matched no NTA
+  filter(!is.na(NTA2020)) |>                
   group_by(NTA2020) |>
   summarize(
     total_pop = sum(totalE, na.rm = TRUE),
@@ -175,7 +174,7 @@ pluto_geo <- PLUTO |>
     ),
     tract_code = sprintf("%06d", as.integer(bct2020) %% 1000000L),
     GEOID = paste0("36", county_code, tract_code),
-    officearea = replace_na(officearea, 0)       # treat missing office area as 0
+    officearea = replace_na(officearea, 0)    
   )
 
 pluto_tracts <- pluto_geo |>
@@ -369,7 +368,6 @@ us_ancestry <- readr::read_csv(us_file, show_col_types = FALSE)$estimate[1]
 nyc_ancestry <- sum(nyc_tracts$ancestryE)          # the five boroughs
 nyc_pct_of_us <- nyc_ancestry / us_ancestry
 
-# the six metros with the most Chinese residents (NYC's metro should be on it)
 metro_counts <- cbsa_data |>
   st_drop_geometry() |>
   arrange(desc(ancestryE)) |>
