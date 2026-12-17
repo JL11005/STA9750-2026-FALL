@@ -1,0 +1,397 @@
+---
+title: "Did the Hardest-Hit NYC Neighborhoods Stay Hardest Hit?"
+subtitle: "Individual report for Specific Question 1 (STA 9750, Fall 2026)"
+author: "Justin Leung"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    code-fold: true
+    code-tools: true
+    fig-align: center
+    theme: cosmo
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| code-summary: "Packages (installed automatically if missing)"
+needed <- c("readr", "dplyr", "tidyr", "ggplot2", "scales", "knitr")
+to_install <- setdiff(needed, rownames(installed.packages()))
+if (length(to_install) > 0) install.packages(to_install, repos = "https://cloud.r-project.org")
+invisible(lapply(needed, library, character.only = TRUE))
+```
+
+```{r}
+#| label: helpers
+#| code-summary: "Constants and small helper functions"
+URL_RATES  <- "https://raw.githubusercontent.com/nychealth/coronavirus-data/master/trends/deathrate-by-modzcta.csv"
+URL_TOTALS <- "https://raw.githubusercontent.com/nychealth/coronavirus-data/master/totals/data-by-modzcta.csv"
+
+# Waves, as YYYYMM month codes. Chosen from the citywide curve (see the EDA section).
+WAVES <- list(
+  wave1 = c(202003, 202004, 202005),
+  wave2 = c(202012, 202101, 202102, 202103),
+  wave3 = c(202201, 202202)
+)
+LAST_USED <- 202202   # months after this are almost entirely hidden
+BLUE <- "#2F5D8A"
+
+fmt   <- function(x, d = 2) formatC(x, format = "f", digits = d)
+pct   <- function(x) paste0(round(100 * x), "%")
+fmt_p <- function(p) ifelse(p < 0.001, "< 0.001", formatC(p, format = "f", digits = 3))
+p_txt <- function(p) ifelse(p < 0.001, "p < 0.001", paste0("p = ", formatC(p, format = "f", digits = 3)))
+period_label <- function(p) paste(month.abb[p %% 100], p %/% 100)
+
+split_date <- function(df) {
+  df %>%
+    separate(date, into = c("month", "year"), sep = "/", convert = TRUE) %>%
+    mutate(period = year * 100 + month)
+}
+```
+
+# Introduction and link to the overarching question
+
+Our group's overarching question (OQ) is: *what neighborhood characteristics are associated with geographic differences in COVID-19 mortality across New York City?* We split it into four specific questions (SQs). SQ2 looks at income and poverty, SQ3 at neighborhood health, and SQ4 at population density versus household crowding. I own SQ1, which asks about time: *did NYC neighborhoods with higher COVID-19 mortality early in the pandemic continue to experience higher mortality in later periods?*
+
+SQ1 supplies a premise the other questions rely on. The other SQs compare neighborhoods using one number per area for the whole pandemic (SQ3, for example, uses cumulative deaths per 100,000). A single number is only a sensible target for explanation if the geography of mortality is reasonably stable. If the areas hit hardest in spring 2020 were not the areas hit hardest in winter 2022, a cumulative rate blends different epidemics, and a trait that explains one wave could be irrelevant to another. SQ1 tests that premise directly. It also gives the group a way to read the other results: where persistence is high, a cumulative comparison summarizes something real, and where it is low, it does not.
+
+The question has prior work behind it. Zhong (2022) found that mortality disparities across NYC persisted through the first two pandemic waves. I extend that to a third wave (January to February 2022) and, more importantly, ask how much the answer depends on one specific data problem. NYC Health hides small counts, and most of the monthly values in the data are hidden. How a hidden value is treated turns out to change the result substantially, so most of this report is about that problem.
+
+**Short answer.** The hardest-hit areas of Wave 1 tended to be hard hit again, but persistence is moderate, not strong, and in Wave 2 it is fragile. The strength of the evidence depends on how hidden values are handled. Section 6 gives the numbers and Section 8 the interpretation.
+
+# Data acquisition
+
+I use two public files from the NYC Department of Health and Mental Hygiene's `coronavirus-data` repository on GitHub. Both are read by code directly from the web in the function below, so the report has no local files and runs as is.
+
+1. `trends/deathrate-by-modzcta.csv`: the monthly COVID-19 death rate per 100,000 residents for each of 177 modified ZIP code tabulation areas (MODZCTAs), March 2020 to September 2025 (67 months), plus a citywide column. MODZCTAs are NYC Health's own areas. They merge some small ZIP codes so that each area has a population large enough to report.
+2. `totals/data-by-modzcta.csv`: each area's population denominator and cumulative death count. I use it for two jobs: converting rates back to death counts, and cross-checking the monthly file against an independent total.
+
+```{r}
+#| label: acquire
+get_nyc_data <- function(url_rates = URL_RATES, url_totals = URL_TOTALS) {
+  rates <- read_csv(url_rates,
+                    col_types = cols(.default = col_double(), date = col_character()),
+                    show_col_types = FALSE)
+  totals <- read_csv(url_totals, show_col_types = FALSE) %>%
+    select(modzcta = MODIFIED_ZCTA, name = NEIGHBORHOOD_NAME,
+           pop = POP_DENOMINATOR, deaths_total = COVID_DEATH_COUNT)
+  list(rates = rates, totals = totals)
+}
+
+nyc <- get_nyc_data()
+
+# One row per area per month, with population attached
+long_all <- nyc$rates %>%
+  select(date, matches("^DEATHRATE_[0-9]+$")) %>%
+  pivot_longer(-date, names_to = "modzcta", values_to = "rate", names_prefix = "DEATHRATE_") %>%
+  mutate(modzcta = as.numeric(modzcta)) %>%
+  split_date() %>%
+  inner_join(nyc$totals, by = "modzcta")
+
+citywide <- nyc$rates %>%
+  select(date, rate = DEATHRATE_Citywide) %>%
+  split_date() %>%
+  mutate(row = row_number())
+```
+
+The files are live, so NYC Health could revise them. The analysis window ends in February 2022, which makes large changes unlikely, but rerunning later could shift a decimal.
+
+# Cleaning and quality control
+
+## Structure
+
+The first checks are structural. The code stops with an error if any fails, so a silent change in the source file cannot slip through.
+
+```{r}
+#| label: qc-structure
+qc <- list(
+  n_areas  = n_distinct(long_all$modzcta),
+  n_months = n_distinct(long_all$period),
+  n_dupes  = sum(duplicated(long_all[, c("modzcta", "period")])),
+  min_rate = min(long_all$rate, na.rm = TRUE),
+  max_rate = max(long_all$rate, na.rm = TRUE)
+)
+stopifnot(qc$n_areas == 177, qc$n_months == 67, qc$n_dupes == 0, qc$min_rate >= 0,
+          nrow(nyc$totals) == 177)
+```
+
+The file has `r qc$n_areas` areas and `r qc$n_months` months with no duplicate area-month rows. Visible rates run from `r fmt(qc$min_rate, 1)` to `r fmt(qc$max_rate, 1)` per 100,000. The smallest visible rate is not near zero, which is the first sign that small values are being hidden on purpose.
+
+## Recording quality: three cross-checks
+
+Because the two files come from the same source but are separate products, they can check each other.
+
+```{r}
+#| label: qc-crosscheck
+long_all <- long_all %>% mutate(deaths = rate * pop / 1e5)   # rate back to a death count
+
+whole_share <- mean(abs(long_all$deaths - round(long_all$deaths)) < 0.05, na.rm = TRUE)
+min_deaths  <- min(round(long_all$deaths), na.rm = TRUE)
+
+# Visible monthly deaths vs. the cumulative total in the other file
+vs_total <- long_all %>%
+  group_by(modzcta) %>%
+  summarise(visible = sum(round(deaths), na.rm = TRUE), total = first(deaths_total)) %>%
+  mutate(ratio = visible / total)
+stopifnot(all(vs_total$ratio <= 1.05))
+
+# Citywide rate vs. population-weighted mean of visible area rates, April 2020
+apr <- long_all %>% filter(period == 202004) %>%
+  summarise(weighted = weighted.mean(rate, pop, na.rm = TRUE), hidden = mean(is.na(rate)))
+apr_city <- citywide$rate[citywide$period == 202004]
+```
+
+1. **Rates decode to whole death counts.** Multiplying a rate by the area's population and dividing by 100,000 gives a whole number for `r fmt(100 * whole_share, 1)`% of visible values. So the rates really are integer counts over the population in the second file, and the two files agree on denominators. The smallest decoded count is `r min_deaths`, which matches the stated rule of hiding counts below 5.
+2. **Visible months never exceed the cumulative total.** For every area, the deaths recoverable from visible months are at most the cumulative count in the second file. The median area's visible months account for `r pct(median(vs_total$ratio))` of its cumulative deaths (maximum `r pct(max(vs_total$ratio))`). The remainder sits in hidden months, so this check also measures how much is hidden.
+3. **Citywide and area rates agree.** In April 2020, when only `r pct(apr$hidden)` of areas were hidden, the population-weighted mean of area rates is `r fmt(apr$weighted, 1)` against a citywide figure of `r fmt(apr_city, 1)`.
+
+## Sampling quality: the hidden values
+
+This is complete surveillance, not a sample, so the sampling problem is the suppression itself. NYC Health hides an area's monthly rate when fewer than five people died there that month.
+
+```{r}
+#| label: qc-hidden
+blank_by_month <- long_all %>%
+  group_by(period) %>%
+  summarise(pct_hidden = mean(is.na(rate)), .groups = "drop") %>%
+  mutate(in_window = period <= LAST_USED)
+
+long_used     <- long_all %>% filter(period <= LAST_USED)
+window_hidden <- mean(is.na(long_used$rate))
+all_hidden    <- mean(is.na(long_all$rate))
+after <- blank_by_month %>% filter(!in_window)
+first_all_hidden <- min(blank_by_month$period[blank_by_month$pct_hidden == 1])
+mar22 <- blank_by_month$pct_hidden[blank_by_month$period == 202203]
+between <- after %>% filter(period < first_all_hidden)
+```
+
+Across the whole file, `r pct(all_hidden)` of values are hidden. The share jumps from `r pct(blank_by_month$pct_hidden[blank_by_month$period == 202202])` in February 2022 to `r pct(mar22)` in March 2022. Until `r period_label(first_all_hidden)` it stays between `r pct(min(between$pct_hidden))` and `r pct(max(between$pct_hidden))`, and from then on it is 100%. Those months carry little area-level information, so I restrict the analysis to March 2020 through February 2022. That is `r n_distinct(long_used$period)` months, in which `r pct(window_hidden)` of values are still hidden.
+
+# Exploratory analysis
+
+## The three waves
+
+Mortality came in distinct surges. The citywide curve peaks near 200 deaths per 100,000 in April 2020, then shows a smaller winter surge and a sharp, short one in January 2022.
+
+```{r}
+#| label: fig-curve
+#| fig-cap: "Citywide monthly COVID-19 death rate, March 2020 to February 2022. Shaded bands are the three waves used in this report."
+#| fig-height: 3.3
+#| fig-width: 7
+waves_df <- data.frame(xmin = c(0.5, 9.5, 22.5), xmax = c(3.5, 13.5, 24.5),
+                       label = c("Wave 1", "Wave 2", "Wave 3"), x = c(2, 11.5, 24.3),
+                       y = c(212, 50, 60), h = c(.5, .5, 1))
+citywide %>% filter(period <= LAST_USED) %>%
+  ggplot(aes(row, rate)) +
+  geom_rect(data = waves_df, aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf),
+            inherit.aes = FALSE, fill = BLUE, alpha = .18) +
+  geom_line(linewidth = .9) +
+  geom_text(data = waves_df, aes(x = x, y = y, label = label, hjust = h),
+            inherit.aes = FALSE, fontface = "bold", color = BLUE) +
+  scale_x_continuous(breaks = c(1, 10, 22), labels = c("Mar 2020", "Dec 2020", "Dec 2021"),
+                     limits = c(.5, 24.5), expand = c(0, 0)) +
+  scale_y_continuous(limits = c(0, 225), expand = c(0, 0)) +
+  labs(x = NULL, y = "Deaths per 100,000\n(citywide, per month)") +
+  theme_minimal(base_size = 12)
+```
+
+I defined the waves from this curve: Wave 1 is March to May 2020, Wave 2 is December 2020 to March 2021, and Wave 3 is January to February 2022. Each is a stretch where the citywide rate stayed above roughly 10 deaths per 100,000. The choice was made after looking at the data, which is a limitation I test in Section 7. April 2021 is also above 10 (`r fmt(citywide$rate[citywide$period == 202104], 1)`) but sits on the tail of the winter surge, so I excluded it from Wave 2 and check the effect later.
+
+## Hidden values are not random
+
+The hidden values are not scattered evenly. Small-population areas rarely reach five deaths in a month, so they are hidden far more often.
+
+```{r}
+#| label: fig-hidden
+#| fig-cap: "Share of months hidden for each area (March 2020 to February 2022) against the area's population. Each point is one area."
+#| fig-height: 3.4
+#| fig-width: 7
+hidden_pop <- long_used %>%
+  group_by(modzcta) %>%
+  summarise(share_hidden = mean(is.na(rate)), pop = first(pop), .groups = "drop")
+rho_hidden_pop <- cor(hidden_pop$share_hidden, hidden_pop$pop, method = "spearman")
+
+ggplot(hidden_pop, aes(pop, share_hidden)) +
+  geom_point(alpha = .7, color = BLUE) +
+  scale_x_log10(labels = comma) +
+  scale_y_continuous(labels = percent) +
+  labs(x = "Area population (log scale)", y = "Share of months hidden") +
+  theme_minimal(base_size = 12)
+```
+
+The rank correlation between an area's population and its share of hidden months is `r fmt(rho_hidden_pop)`: the larger the area, the fewer hidden months. This matters for the method. Counting a hidden value as zero, the obvious fix, quietly ranks large areas above small ones, because large areas are the ones whose values are visible. The next section tests whether that artifact is real. If it is, the zero-fill would make neighborhoods look more consistent over time than they are, simply because the same big areas show up as high in every wave.
+
+# Methods
+
+**Wave totals.** For each area and wave, I add the monthly rates within the wave. This approximates the rate over the whole wave and keeps the unit as deaths per 100,000. Areas are then ranked within each wave.
+
+**Handling hidden values.** A hidden value means 0 to 4 deaths, so I run the analysis under four assumptions and report all of them:
+
+- *Zero:* hidden months count as 0 deaths. This keeps all 177 areas.
+- *Two:* hidden months count as 2 deaths, the midpoint of 0 to 4. A death count is converted to a rate with the area's population, so a hidden month in a large area becomes a smaller rate than in a small area.
+- *Four:* hidden months count as 4 deaths, the highest value consistent with the rule.
+- *Complete:* only areas with no hidden month in either wave are kept, and nothing is imputed. This is the most conservative choice, but it keeps fewer than half the areas, all with consistently high counts.
+
+**Rank correlation.** Persistence is measured with the Spearman rank correlation, $\rho$, between an area's Wave 1 total and its later wave total. A value of 1 means identical rankings and 0 means unrelated rankings. I use ranks because wave totals are extremely skewed (the Wave 1 peak is roughly five times the next-highest one), and Spearman is unaffected by that scale difference.
+
+**Uncertainty.** I attach a 95% interval to each $\rho$ by bootstrap: resample the areas with replacement 2,000 times, recompute $\rho$, and take the 2.5th and 97.5th percentiles (fixed seed, so the report is reproducible).
+
+**Top-quarter persistence.** A second, more intuitive measure asks what share of the hardest-hit quarter of areas in Wave 1 (the top 45) are in the top quarter again in a later wave. If rankings were unrelated, about 25% would be. I test whether the observed overlap beats chance with an exact hypergeometric test, which asks how likely an overlap this large is when the later top quarter is drawn at random.
+
+```{r}
+#| label: functions
+# Total of monthly rates within a wave, under one assumption about hidden values.
+# assumed_deaths = NA keeps hidden values missing (the "complete" analysis).
+wave_total <- function(data, months, assumed_deaths = NA) {
+  data %>%
+    filter(period %in% months) %>%
+    mutate(r = if (is.na(assumed_deaths)) rate
+               else ifelse(is.na(rate), assumed_deaths / pop * 1e5, rate)) %>%
+    group_by(modzcta, pop) %>%
+    summarise(total = sum(r), .groups = "drop")
+}
+
+# Compare an early and a later wave: Spearman rho, bootstrap interval, top-quarter overlap.
+compare_waves <- function(data, early, late, assumed_deaths = NA, B = 2000, seed = 9750) {
+  d <- inner_join(wave_total(data, early, assumed_deaths),
+                  wave_total(data, late, assumed_deaths),
+                  by = c("modzcta", "pop"), suffix = c("_early", "_late")) %>%
+    drop_na()
+  rho <- cor(d$total_early, d$total_late, method = "spearman")
+  set.seed(seed)
+  boots <- replicate(B, {
+    i <- sample(nrow(d), replace = TRUE)
+    cor(d$total_early[i], d$total_late[i], method = "spearman")
+  })
+  out <- tibble(n = nrow(d), rho = rho,
+                lo = unname(quantile(boots, .025)), hi = unname(quantile(boots, .975)),
+                stayed = NA_real_, top_n = NA_real_, share = NA_real_, p = NA_real_)
+  if (!is.na(assumed_deaths)) {   # top-quarter overlap is only defined when all areas are ranked
+    top_e <- d$total_early >= quantile(d$total_early, .75) & d$total_early > 0
+    top_l <- d$total_late  >= quantile(d$total_late,  .75) & d$total_late  > 0
+    out$stayed <- sum(top_e & top_l)
+    out$top_n  <- sum(top_e)
+    out$share  <- out$stayed / out$top_n
+    out$p <- phyper(out$stayed - 1, sum(top_l), nrow(d) - sum(top_l), sum(top_e), lower.tail = FALSE)
+  }
+  out
+}
+```
+
+# Results
+
+```{r}
+#| label: results
+assumptions <- tibble(
+  key    = c("zero", "two", "four", "complete"),
+  label  = c("Hidden = 0 deaths", "Hidden = 2 deaths", "Hidden = 4 deaths", "Complete areas only"),
+  deaths = c(0, 2, 4, NA)
+)
+later <- list(`Wave 2` = WAVES$wave2, `Wave 3` = WAVES$wave3)
+
+res <- bind_rows(lapply(names(later), function(w) {
+  bind_rows(lapply(seq_len(nrow(assumptions)), function(i) {
+    compare_waves(long_used, WAVES$wave1, later[[w]], assumptions$deaths[i]) %>%
+      mutate(wave = w, assumption = assumptions$key[i], label = assumptions$label[i])
+  }))
+}))
+
+pick <- function(w, a, col) res[[col]][res$wave == w & res$assumption == a]
+
+res %>%
+  transmute(`Later wave` = wave, Assumption = label, Areas = n,
+            `Spearman rho` = fmt(rho), `95% interval` = paste0(fmt(lo), " to ", fmt(hi)),
+            `Stayed in top quarter` = ifelse(is.na(share), "n/a", paste0(stayed, " of ", top_n, " (", pct(share), ")")),
+            `p-value vs. chance` = ifelse(is.na(p), "n/a", fmt_p(p))) %>%
+  knitr::kable(align = "llrrrrr",
+               caption = "Persistence of Wave 1 rankings into later waves, under each assumption about hidden values.")
+```
+
+**Wave 3 (January to February 2022).** Persistence is moderate and holds under every assumption. The rank correlation with Wave 1 is `r fmt(pick("Wave 3", "two", "rho"))` under the midpoint assumption (95% interval `r fmt(pick("Wave 3", "two", "lo"))` to `r fmt(pick("Wave 3", "two", "hi"))`), `r fmt(pick("Wave 3", "complete", "rho"))` using only complete areas (n = `r pick("Wave 3", "complete", "n")`), and `r fmt(pick("Wave 3", "zero", "rho"))` when hidden values are set to zero. Of the `r pick("Wave 3", "two", "top_n")` areas in the Wave 1 top quarter, `r pick("Wave 3", "two", "stayed")` (`r pct(pick("Wave 3", "two", "share"))`) were in the top quarter again, against about 25% by chance (`r p_txt(pick("Wave 3", "two", "p"))`). Under the zero and four assumptions the overlap is `r pct(pick("Wave 3", "zero", "share"))` and `r pct(pick("Wave 3", "four", "share"))`.
+
+**Wave 2 (December 2020 to March 2021).** Persistence is weaker and depends on the assumption. The rank correlation is `r fmt(pick("Wave 2", "two", "rho"))` under the midpoint assumption (interval `r fmt(pick("Wave 2", "two", "lo"))` to `r fmt(pick("Wave 2", "two", "hi"))`), `r fmt(pick("Wave 2", "complete", "rho"))` using complete areas (n = `r pick("Wave 2", "complete", "n")`; its interval, `r fmt(pick("Wave 2", "complete", "lo"))` to `r fmt(pick("Wave 2", "complete", "hi"))`, includes zero), and `r fmt(pick("Wave 2", "zero", "rho"))` under zero-fill. The top-quarter overlap is `r pick("Wave 2", "two", "stayed")` of `r pick("Wave 2", "two", "top_n")` (`r pct(pick("Wave 2", "two", "share"))`) under the midpoint, which is not distinguishable from chance (`r p_txt(pick("Wave 2", "two", "p"))`), but `r pct(pick("Wave 2", "four", "share"))` under the four-death assumption (`r p_txt(pick("Wave 2", "four", "p"))`). I therefore treat Wave 2 persistence as positive but not established.
+
+```{r}
+#| label: fig-scatter
+#| fig-cap: "Each area's rank in Wave 1 against its rank in a later wave, with hidden months counted as 2 deaths. Shaded box: hardest-hit quarter in both waves. Line: linear trend."
+#| fig-height: 4.2
+#| fig-width: 8
+rank_data <- bind_rows(lapply(names(later), function(w) {
+  inner_join(wave_total(long_used, WAVES$wave1, 2), wave_total(long_used, later[[w]], 2),
+             by = c("modzcta", "pop"), suffix = c("_early", "_late")) %>%
+    mutate(wave = w, early = percent_rank(total_early), late = percent_rank(total_late),
+           both = early >= quantile(early, .75) & late >= quantile(late, .75))
+}))
+ggplot(rank_data, aes(early, late)) +
+  annotate("rect", xmin = .75, xmax = 1.02, ymin = .75, ymax = 1.02, fill = BLUE, alpha = .15) +
+  geom_point(aes(color = both), size = 1.8, alpha = .8) +
+  geom_smooth(method = "lm", se = FALSE, color = "black", linewidth = .7, formula = y ~ x) +
+  scale_color_manual(values = c(`TRUE` = BLUE, `FALSE` = "grey45"), guide = "none") +
+  facet_wrap(~ wave) +
+  scale_x_continuous(breaks = c(0, .5, 1)) + scale_y_continuous(breaks = c(0, .5, 1)) +
+  labs(x = "Rank in Wave 1 (0 = lowest rate, 1 = highest)", y = "Rank in later wave") +
+  theme_minimal(base_size = 12)
+```
+
+The figure shows what the numbers mean. A positive slope means early rank partly predicts later rank, but the scatter around the line is wide: many areas that were near the bottom in Wave 1 landed near the top later, and the reverse.
+
+## The zero-fill artifact
+
+The zero-fill does inflate the result, and the cause is population size.
+
+```{r}
+#| label: artifact
+pop_rho <- function(w, deaths) {
+  d <- wave_total(long_used, WAVES[[w]], deaths)
+  cor(d$total, d$pop, method = "spearman")
+}
+art <- tibble(wave = c("Wave 2", "Wave 3"), key = c("wave2", "wave3")) %>%
+  mutate(zero = sapply(key, pop_rho, deaths = 0), two = sapply(key, pop_rho, deaths = 2))
+```
+
+Under zero-fill, an area's Wave 2 total has a rank correlation of `r fmt(art$zero[1])` with its population, and its Wave 3 total `r fmt(art$zero[2])`. Under the midpoint assumption those fall to `r fmt(art$two[1])` and `r fmt(art$two[2])`. So zero-fill partly measures how large an area is, and size is shared across waves. That explains why the zero-fill correlations (`r fmt(pick("Wave 2", "zero", "rho"))` and `r fmt(pick("Wave 3", "zero", "rho"))`) are the highest in the table, and why I treat them as an upper bound, not the estimate.
+
+# Robustness to the choice of windows
+
+Because the waves were chosen after seeing the data, I check whether reasonable alternatives change the answer. All variants use the midpoint assumption.
+
+```{r}
+#| label: robustness
+variants <- list(
+  "Wave 2: baseline windows"              = list(WAVES$wave1, WAVES$wave2),
+  "Wave 2: extended to include April 2021" = list(WAVES$wave1, c(WAVES$wave2, 202104)),
+  "Wave 2: Wave 1 shortened to Mar-Apr 2020" = list(c(202003, 202004), WAVES$wave2),
+  "Wave 3: baseline windows"              = list(WAVES$wave1, WAVES$wave3),
+  "Wave 3: January 2022 only"             = list(WAVES$wave1, 202201)
+)
+rob <- bind_rows(lapply(names(variants), function(v) {
+  e <- variants[[v]][[1]]; l <- variants[[v]][[2]]
+  compare_waves(long_used, e, l, 2) %>% mutate(variant = v)
+}))
+rob %>%
+  transmute(Variant = variant, `Spearman rho` = fmt(rho), `95% interval` = paste0(fmt(lo), " to ", fmt(hi)),
+            `Stayed in top quarter` = pct(share)) %>%
+  knitr::kable(align = "lrrr", caption = "Sensitivity to the window definitions (hidden = 2 deaths).")
+```
+
+The two Wave 2 variants stay within `r fmt(max(abs(rob$rho[2:3] - rob$rho[1])))` of the baseline correlation, so no single Wave 2 window choice drives the result. Using January 2022 alone for Wave 3 gives a higher correlation (`r fmt(rob$rho[5])` against `r fmt(rob$rho[4])`), which suggests the baseline Wave 3 is, if anything, slightly conservative. All variants share the baseline's reliance on the 2-death assumption.
+
+# Discussion
+
+**Answer to SQ1.** Yes, partly. Areas hit hard in the first wave tended to be hit hard again, most clearly in the January to February 2022 surge, where about half of the hardest-hit quarter returned to the top quarter, roughly double the chance rate. The persistence is moderate, with a rank correlation near `r fmt(pick("Wave 3", "two", "rho"), 1)` and wide intervals. In Wave 2 the evidence is weaker and depends on the treatment of hidden values. I would not claim that persistence grew from Wave 2 to Wave 3: the two windows differ in length and in how much is hidden, and their intervals overlap.
+
+**Tie to the OQ.** This supports the group's approach of comparing neighborhoods on a single cumulative rate, because a real, lasting component of geography exists for traits to explain. It also limits that approach. With a correlation well below 1, a large share of areas changed position, so a cumulative rate blends waves in which different places were hardest hit. Whether a given trait, such as income or crowding, explains each wave equally is a question these results raise but do not answer. The OQ concerns characteristics associated with mortality, and SQ1 shows only that the pattern to be explained is partly stable.
+
+**What this report adds.** The main contribution beyond the headline result is the treatment of hidden values. A simple analysis would have reported the zero-fill numbers and concluded that persistence is strong. Decoding the rates into death counts, and using the population file to bound the hidden values, shows that this reading is inflated, because zero-fill ranks large areas above small ones. The comparison across four assumptions gives a more honest range than any single number.
+
+**Limitations.** The main one is still the hidden data. The midpoint assumption of 2 deaths is a judgment: the true value is anywhere from 0 to 4, and the results move with the assumption, especially in Wave 2. Waves were chosen after seeing the data, and although the windows pass the checks above, a prespecified rule would be stronger. The bootstrap treats areas as independent, but neighboring areas share exposure, so the intervals are probably somewhat too narrow. The analysis stops at February 2022 because later months are almost entirely hidden, so it says nothing about persistence in 2023 and after. The data also describe areas, not people, so no result here says who died or why. Finally, population is held fixed at one denominator for every month.
+
+**Next steps.** A better treatment of hidden values would model them instead of imputing a constant, for example with a count model that uses an area's population and its visible months. Adding the group's neighborhood traits would also let us ask directly whether the same traits predict mortality in each wave, which is the question this report leaves open.
+
+*AI use.* The course permits AI tools. I used Claude to help structure the analysis and review code and wording. I ran the code, checked the numbers against the source data, and take responsibility for the results.
